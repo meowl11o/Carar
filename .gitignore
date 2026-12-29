@@ -1,0 +1,6 @@
+project/.godot/
+output/
+__pycache__/
+*.pyc
+*.tmp
+.DS_Store

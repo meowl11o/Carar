@@ -16,7 +16,20 @@
 
 Готовые сборки для ПК публикуются на странице [Releases](https://github.com/meowl11o/Carar/releases). Распакуйте архив целиком и запустите `MySpringCarar.exe` (Windows x64) или `MySpringCarar.x86_64` (Linux x64). Файл `.pck` должен остаться рядом с исполняемым файлом.
 
-Для запуска исходников откройте `project/project.godot` в Godot 4.8 и нажмите F5.
+Полный исходный архив версии 0.2 включает готовые модели, текстуры, звуки, шрифты и исходники. После его распаковки откройте `project/project.godot` в Godot 4.8 и нажмите F5.
+
+### Сборка из Git
+
+Этот репозиторий также содержит исходные тексты игры и авторские генераторы ресурсов. При клонировании без бинарных ресурсов сначала подготовьте ассеты. На Debian/Ubuntu:
+
+```bash
+sudo apt install python3 python3-numpy python3-scipy python3-pil fonts-dejavu-core
+python3 tools/prepare_assets.py
+godot --headless --path project --editor --import
+godot --path project
+```
+
+Генерация создаёт локальные модели и звуки; поставленные проверенные архивы релиза собраны заранее.
 
 | Действие | Клавиши |
 |---|---|

@@ -1,0 +1,140 @@
+extends RefCounted
+var failures=0
+func check(cond,label):
+ print(("PASS " if cond else "FAIL ")+label)
+ if not cond:failures+=1
+func frames(g,n):
+ for i in n:await g.get_tree().physics_frame
+func build(g):
+ for k in ["engine","radiator","battery","wheel"]:
+  g.pick(k);check(g.held==k,"carry "+k);check(g.fit(),"fit "+k)
+  g.tool=true
+  for i in g.NUTS[k]:g.tighten(k)
+  check(g.bolts[k]==g.NUTS[k],"tighten "+k)
+ for k in ["oil","cool","fuel"]:
+  g.pick(k);check(g.pour(),"pour "+k)
+func target_build(g):
+ for k in ["engine","radiator","battery","wheel"]:
+  var origin=g.items[k].global_position
+  var approach=Vector3(-1.95,.15,origin.z) if k in ["engine","radiator"] else (Vector3(origin.x,.15,2.96) if k=="battery" else Vector3(-2.39,.15,-3.22))
+  look(g,approach,origin+Vector3.UP*(.03 if k=="wheel" else g.SIZE[k].y*.55));g.update_focus()
+  check(g.focus_id=="take:"+k,"reachable pickup "+k);g.act()
+  var side=Vector3(-1.65,.15,-1.45) if k in ["wheel","battery"] else Vector3(.3,.15,-3.02)
+  look(g,side,g.car.to_global(g.SLOT[k]));g.update_focus()
+  check(g.focus_id=="fit","aimed socket "+k);g.act()
+  g.tool=true
+  for i in g.NUTS[k]:
+   look(g,side,g.car.to_global(g.SLOT[k]+g.LUGS[k][i]));g.update_focus()
+   check(g.focus_id=="bolt:"+k,"reachable fastener "+k+str(i));g.act()
+  check(g.bolts[k]==g.NUTS[k],"tightened under cursor "+k)
+ for k in ["oil","cool","fuel"]:
+  var origin=g.items[k].global_position;look(g,Vector3(origin.x,.15,2.95),origin+Vector3.UP*g.SIZE[k].y*.55);g.update_focus()
+  check(g.focus_id=="take:"+k,"reachable can "+k);g.act()
+  look(g,Vector3(1.70,.15,1.46) if k=="fuel" else Vector3(.3,.15,-3.02),g.car.to_global(g.FILL[k]));g.update_focus()
+  check(g.focus_id=="fill","accessible filler "+k);g.act()
+func look(g,p:Vector3,target:Vector3):
+ g.player.position=p;g.player.velocity=Vector3.ZERO
+ var d=(target-g.eye.global_position).normalized()
+ g.player.rotation.y=atan2(-d.x,-d.z);g.pivot.rotation.x=asin(d.y)
+func run(g):
+ await frames(g,5)
+ check(g.ui.cover.visible and not g.started,"main menu is visible")
+ check(g.level.near_trees.size()>0 and g.level.far_trees.size()==g.level.near_trees.size(),"near/far tree instance LOD pairs")
+ g.level.quality(true);check(not g.level.sun.shadow_enabled and not g.level.near_trees[0].visible and g.level.far_trees[0].visibility_range_begin==0.,"economy replaces nearby foliage and disables shadows")
+ g.level.quality(false);check(g.level.sun.shadow_enabled and g.level.near_trees[0].visible,"normal quality restores near models and shadows")
+ var button=find_button(g.ui.page,"НАЧАТЬ СМЕНУ")
+ if not button:button=find_button(g.ui.page,"ПРОДОЛЖИТЬ")
+ check(button!=null,"start button connected")
+ if button:button.pressed.emit()
+ else:g.start_session(false)
+ g.reset_state();g.resume_game();await frames(g,8)
+ check(g.eye.current and g.ui.hud.visible,"first-person entry")
+ var start=g.player.position
+ var key=InputEventKey.new();key.physical_keycode=KEY_W;key.pressed=true;Input.parse_input_event(key);await frames(g,10);key=key.duplicate();key.pressed=false;Input.parse_input_event(key);await frames(g,3)
+ check(g.player.position.distance_to(start)>.12,"WASD physically moves player")
+ # Exercise actual targeting geometry / interaction, not only direct state changes.
+ var engine=g.items.engine;look(g,Vector3(-1.95,.15,1.58),engine.position+Vector3.UP*.23)
+ g.update_focus();print("LOOK_TARGET ",g.focus_id);check(g.focus_id=="take:engine","crosshair targets workbench engine")
+ if g.focus_id=="take:engine":g.act();check(g.held=="engine","E interaction takes physical engine");g.drop()
+ g.enter_car();g.ignition();check(not g.running,"incomplete car refuses ignition");g.exit_car()
+ g.reset_state();g.resume_game()
+ g.pick("radiator");check(not g.fit(),"radiator requires engine");g.drop()
+ target_build(g);check(g.missing()=="","car ready after all mechanical dependencies")
+ g.do_action("board");g.pick("crate");g.do_action("stow");check(g.job and g.loaded and g.held=="","job and physical trunk cargo")
+ g.enter_car();g.ignition();check(g.running,"ignition after building")
+ check(g.steering_visual!=null and g.speed_needle!=null and g.rpm_needle!=null,"separate dashboard graphics exist")
+ g.steering=.25;g.animate_cabin(.25);check(abs(g.steering_visual.rotation.z)>.4,"steering rim follows front steering state")
+ g.speed=12.;g.animate_cabin(.5);var needle_angle=g.speed_needle.rotation.z
+ g.speed=0.;g.animate_cabin(.5);check(abs(g.speed_needle.rotation.z-needle_angle)>.3,"physical speedometer needle follows vehicle speed")
+ g.speed=0.;g.steering=0.;g.cab_look=Vector2(.5,.2);g.place_drive_cam(1.0)
+ check(g.drive_camera.current and abs(g.drive_camera.global_basis.z.x)>.15,"cabin mouse-look rotates driving camera");g.cab_look=Vector2.ZERO;g.place_drive_cam(1.0)
+ var pos=g.car.position;var oldfuel=g.fuel
+ # Deterministic chassis throttle integrated at fixed steps; includes slide collisions through garage opening.
+ for i in 150:g.update_drive(1./60.,1.,0.,false)
+ check(g.car.position.distance_to(pos)>4.,"garage exit under engine power")
+ check(g.fuel<oldfuel,"fuel consumed")
+ for i in 100:g.update_drive(1./60.,0.,0.,true)
+ check(abs(g.speed)<.25,"handbrake stops car")
+ var rr=g.car.rotation.y
+ for i in 70:g.update_drive(1./60.,1.,.6,false)
+ check(abs(g.car.rotation.y-rr)>.03,"steering changes heading")
+ route_test(g)
+ # Exercise an actual handoff/purchase at each destination using player positions to skip the long drive.
+ g.speed=0.;g.car.position=Vector3(-44,.16,-97.8);g.exit_car()
+ var initial=g.money;g.do_action("gas");check(g.money==initial-14 and g.fuel>8.,"service-station exchange")
+ g.car.position=Vector3(88,1,-37);g.do_action("unstow");check(g.held=="crate","unload parcel")
+ g.do_action("deliver");check(g.jobs==1 and not g.job and g.money==initial-14+85,"paid complete delivery")
+ check(g.save_game(),"save complete")
+ var prev=g.money;g.money=-8;g.fuel=0.;check(g.load_game(),"load valid slot")
+ check(g.money==prev and g.jobs==1 and g.fuel>8. and g.fixed.engine,"economy, vehicle and job persist")
+ g.ui.showjournal();check(g.ui.mapwin.visible,"interactive journal")
+ g.recover();check(g.car.position.distance_to(Vector3.ZERO)<1.,"stranded-car recovery")
+ print("RESULT failures=",failures);await g.shutdown(0 if failures==0 else 1)
+func route_test(g):
+ # Reference driver: the vehicle is reset only at the garage. No destination teleport.
+ g.speed=0.;g.car.position=Vector3(0,.12,0);g.car.rotation=Vector3.ZERO;g.car.velocity=Vector3.ZERO;g.visual.rotation=Vector3.ZERO;g.health=98.;g.steering=0.;g.sample_t=0.
+ var paths=g.level.routes
+ var way=[Vector2(0,-5),Vector2(-1,-10),Vector2(-1.3,-13),Vector2(.6,-16.3),Vector2(4.5,-18.5),Vector2(9.,-19.4)]
+ for n in range(184,148,-3):
+  var xy=paths[1][0][n];way.append(Vector2(xy[0],xy[1]))
+ way.append(Vector2(90.5,-40.3))
+ var j=0;var travel=0.;var prev=g.car.position
+ for ticks in 4200:
+  var cp=Vector2(g.car.position.x,g.car.position.z)
+  if cp.distance_to(way[j])<2.8:
+   j+=1
+   if j>=way.size():break
+  var direction=(way[j]-cp).normalized()
+  var error=wrapf(atan2(-direction.x,-direction.y)-g.car.rotation.y,-PI,PI)
+  var desired=3.0 if abs(error)>.53 else 6.0
+  g.update_drive(1./60.,1. if g.speed<desired else 0.,clampf(error*2.35,-1.,1.),false)
+  travel+=prev.distance_to(g.car.position);prev=g.car.position
+ for n in 100:g.update_drive(1./60.,0.,0.,true)
+ print("ROUTE actual=",g.car.position," metres=",travel," targets=",j,"/",way.size()," health=",g.health)
+ check(j==way.size() and travel>85. and g.health>88.,"uninterrupted drive from garage to pier via road")
+func find_button(parent,txt):
+ for c in parent.get_children():
+  if c is Button and c.text==txt:return c
+  var b=find_button(c,txt);if b:return b
+ return null
+func screenshot(g,path):
+ for j in 3:await RenderingServer.frame_post_draw
+ var im=g.get_viewport().get_texture().get_image();print("SCREEN ",path," ",im.get_size()," err=",im.save_jpg(path,.92))
+func capture(g):
+ var dir=OS.get_environment("CARAR_SHOTS")
+ if dir=="":dir="user://"
+ await frames(g,5);await screenshot(g,dir.path_join("01-title.jpg"))
+ g.start_session(false);await frames(g,4)
+ look(g,Vector3(-2.17,.17,-2.61),Vector3(-.2,.95,-.47));await frames(g,3);await screenshot(g,dir.path_join("02-garage.jpg"))
+ build(g);g.do_action("board");g.pick("crate");g.do_action("stow")
+ g.set_hood(false,true);g.car.position=Vector3(.1,.13,-10.0);g.car.rotation.y=-.23
+ g.ui.root.visible=false;g.cam.make_current();g.cam.position=Vector3(-4.4,1.48,-14.48);g.cam.look_at(Vector3(-.08,1.02,-9.6));g.cam.fov=50;await screenshot(g,dir.path_join("03-universal.jpg"))
+ g.ui.root.visible=true;g.car.position=Vector3(23,g.level.ground_at(23,-141.4)+.09,-141.4);g.car.rotation.y=-1.87;g.enter_car();g.ignition();g.in_cab=true;g.place_drive_cam(1);g.ui.timer=0.;g.ui.toast.text="";await frames(g,4);await screenshot(g,dir.path_join("04-cockpit.jpg"))
+ g.car.position=Vector3(87.8,g.level.ground_at(87.8,-40.2)+.055,-40.2);g.car.rotation.y=-.64;g.in_cab=false;g.place_drive_cam(1.);g.hour=16.95;g.level.update_light(g.hour)
+ g.ui.root.visible=false;g.cam.make_current();g.cam.fov=58;g.cam.position=Vector3(82.1,3.2,-44.3);g.cam.look_at(Vector3(94,-.10,-31));await screenshot(g,dir.path_join("05-shore.jpg"))
+ g.car.position=Vector3(.15,.16,-10.0);g.car.rotation.y=0.;g.car.velocity=Vector3.ZERO;g.visual.rotation=Vector3.ZERO;g.hour=8.15;g.level.update_light(g.hour)
+ g.speed=0.;g.set_hood(false,true);g.cam.make_current();g.cam.fov=83
+ g.cam.global_transform=g.visual.global_transform*Transform3D(Basis(Vector3.UP,.44)*Basis(Vector3.RIGHT,-.43),Vector3(.36,1.305,.084))
+ await frames(g,3);await screenshot(g,dir.path_join("06-interior.jpg"))
+ print("CAPTURE OK");await g.shutdown()
+
