@@ -1,6 +1,21 @@
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 
 PASS main menu is visible
+PASS real graphics settings provide Off 2x 4x 8x
+PASS high preset applies actual renderer-specific MSAA
+PASS viewport MSAA enum really changed to 0
+PASS viewport MSAA enum really changed to 1
+PASS viewport MSAA enum really changed to 2
+PASS viewport MSAA enum really changed to 3
+PASS actual viewport 16x anisotropic filtering
+PASS Compatibility hides unsupported TAA and screen AA
+PASS actual render resolution scale applied
+PASS independent graphics settings saved to ConfigFile
+PASS saved settings reloaded into actual viewport and realtime mirrors
+PASS low preset disables expensive shadows/foliage/mirrors
+PASS high preset restores detailed graphics and real mirror quality
+PASS graphics panel accessible from live main menu
+PASS graphics back returns to main menu
 PASS photographic PBR terrain and licensed HDR sky loaded
 PASS reflective lake material uses real environment
 PASS diverse woodland and dense meadow data imported
@@ -58,11 +73,13 @@ PASS separate dashboard graphics exist
 PASS steering rim follows front steering state
 PASS physical speedometer needle follows vehicle speed
 PASS cabin mouse-look rotates driving camera
+PASS three real mirror cameras exclude recursive mirror surfaces
+PASS manual driving regression uses actual fixed physics frame
 PASS garage exit under engine power
 PASS fuel consumed
 PASS handbrake stops car
 PASS steering changes heading
-ROUTE actual=(88.66045, -0.394058, -40.2487) metres=108.875051202485 targets=19/19 health=97.9506085934058
+ROUTE actual=(88.87787, -0.394064, -40.25441) metres=108.956287238281 targets=19/19 health=97.9504675424113
 PASS uninterrupted drive from garage to pier via road
 PASS visual tyre suspension follows the unchanged road collider
 PASS headless run skips graphical mirror workload
@@ -72,6 +89,20 @@ PASS paid complete delivery
 PASS save complete
 PASS load valid slot
 PASS economy, vehicle and job persist
+PASS loading an old-format game save does not replace graphics preferences
 PASS interactive journal
 PASS stranded-car recovery
+PASS different physical road materials classified
+PASS actual collision mesh has smooth elevated road crest
+PASS coasting preserves physical momentum rather than instant stop
+PASS handbrake slows with inertia over multiple steps
+DRIFT max_lateral_mps=4.06018209457397
+PASS turn plus handbrake develops true lateral tyre slip
+CREST air_seconds=0.78333333333333 max_gap_m=0.91704628241004 peak_vertical_mps=3.28256630897522 landing_mps=4.4019341468811
+PASS real terrain crest launches car above collision surface under gravity
+PASS airborne vehicle actually lands
+IMPACT impulse_mps=9.40568496704102 incoming=(8.397933, 0.0, -2.324197) outgoing=(-1.007752, 0.0, -1.836236)
+PASS physical collision transfers an impulse and damages vehicle
+PASS collision retains nonzero glancing momentum and loses energy
+PASS recovery clears physical momentum
 RESULT failures=0

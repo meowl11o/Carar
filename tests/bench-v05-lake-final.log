@@ -1,0 +1,22 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+PASS carry engine
+PASS fit engine
+PASS tighten engine
+PASS carry radiator
+PASS fit radiator
+PASS tighten radiator
+PASS carry battery
+PASS fit battery
+PASS tighten battery
+PASS carry wheel
+PASS fit wheel
+PASS tighten wheel
+PASS pour oil
+PASS pour cool
+PASS pour fuel
+BENCH {"draw_calls":1176.0,"median_ms":5564.629,"msaa":1,"objects":1176.0,"primitives":1000841.0,"reflection_active_frames":0,"reflection_updates":0,"renderer":"gl_compatibility","sample_ms":[5647.123,6279.025,5268.128,5345.107,5564.629,5443.391,5593.699,5535.192],"scene":"lake_offscreen","size":"(720.0, 405.0)"}
+BENCH OK

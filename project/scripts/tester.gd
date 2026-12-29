@@ -36,9 +36,90 @@ func look(g,p:Vector3,target:Vector3):
  g.player.position=p;g.player.velocity=Vector3.ZERO
  var d=(target-g.eye.global_position).normalized()
  g.player.rotation.y=atan2(-d.x,-d.z);g.pivot.rotation.x=asin(d.y)
+func graphics_regression(g):
+ var gfx=g.graphics;var vp=g.get_viewport()
+ check(gfx!=null and gfx.options("msaa").size()==4,"real graphics settings provide Off 2x 4x 8x")
+ gfx.apply_preset("high",false)
+ check(vp.msaa_3d==(2 if gfx.high_renderer else 1),"high preset applies actual renderer-specific MSAA")
+ for i in [0,1,2,3]:
+  gfx.set_value("msaa",i,false)
+  check(vp.msaa_3d==i,"viewport MSAA enum really changed to "+str(i))
+ gfx.set_value("filter",4,false)
+ check(vp.anisotropic_filtering_level==4,"actual viewport 16x anisotropic filtering")
+ if gfx.high_renderer:
+  gfx.set_value("screen_aa",2,false);check(vp.screen_space_aa==2,"Forward+ SMAA applied to actual viewport")
+  gfx.set_value("taa",true,false);check(vp.use_taa and vp.msaa_3d==0 and vp.screen_space_aa==0,"TAA correctly excludes MSAA and screen-space AA")
+  gfx.set_value("msaa",2,false);check(not vp.use_taa and vp.msaa_3d==2,"MSAA restores non-temporal rendering")
+ else:
+  check(not gfx.supports("taa") and not gfx.supports("screen_aa") and gfx.options("screen_aa").is_empty(),"Compatibility hides unsupported TAA and screen AA")
+ gfx.set_value("scale",.85,false);check(is_equal_approx(float(vp.scaling_3d_scale),.85),"actual render resolution scale applied")
+ gfx.set_value("scale",1.0,false)
+ gfx.set_value("msaa",2,false);gfx.set_value("mirror",3,false);gfx.set_value("fps",45,false)
+ check(gfx.save_settings() and FileAccess.file_exists(gfx.config_path),"independent graphics settings saved to ConfigFile")
+ gfx.set_value("msaa",0,false);gfx.set_value("mirror",0,false)
+ check(gfx.load_settings() and vp.msaa_3d==2 and gfx.data.mirror==3 and Engine.max_fps==45,"saved settings reloaded into actual viewport and realtime mirrors")
+ gfx.apply_preset("low",false)
+ check(g.level.low and not g.level.sun.shadow_enabled and g.mirror_quality==0,"low preset disables expensive shadows/foliage/mirrors")
+ gfx.apply_preset("high",false);gfx.set_value("fps",60,false)
+ check(not g.level.low and g.level.sun.shadow_enabled and g.mirror_quality==2,"high preset restores detailed graphics and real mirror quality")
+ g.ui.showgraphics(true);check(g.ui.graphics_visible(),"graphics panel accessible from live main menu")
+ g.ui.close_graphics();check(not g.ui.graphics_visible() and g.ui.cover.visible,"graphics back returns to main menu")
+func settle_at(g,x:float,z:float,yaw:float,velocity:float):
+ g.car.position=Vector3(x,g.level.wheel_ground_at(x,z)+.08,z)
+ g.car.rotation=Vector3(0,yaw,0);g.visual.rotation=Vector3.ZERO;g.visual.position.y=-.035
+ g.steering=0.;g.health=98.;g.fuel=10.;g.impact_t=0.;g.running=true;g.driving=true
+ g.reset_vehicle_motion(velocity)
+func physics_regression(g):
+ check(g.level.surface_at(-56.,-2.46)=="asphalt" and g.level.surface_at(0.,-8.)=="gravel" and g.level.surface_at(140.,-4.)=="mud","different physical road materials classified")
+ var crest=Vector2(-56.,-2.46);var f=Vector2(-.9852,.1714)
+ var before=crest-f*4.;var after=crest+f*4.
+ check(g.level.ground_at(crest.x,crest.y)-maxf(g.level.ground_at(before.x,before.y),g.level.ground_at(after.x,after.y))>.45,"actual collision mesh has smooth elevated road crest")
+ # Keep this deterministic test separate from the save and the delivery route.
+ g.paused=true
+ settle_at(g,14.,-20.4,-1.34,13.)
+ for i in 12:g.update_drive(1./60.,0.,0.,false)
+ var coast_speed=Vector2(g.vehicle.world_velocity.x,g.vehicle.world_velocity.z).length()
+ check(coast_speed>7.5 and coast_speed<13.4,"coasting preserves physical momentum rather than instant stop")
+ for i in 8:g.update_drive(1./60.,0.,0.,true)
+ var braked=Vector2(g.vehicle.world_velocity.x,g.vehicle.world_velocity.z).length()
+ check(braked>1.0 and braked<coast_speed,"handbrake slows with inertia over multiple steps")
+ settle_at(g,14.,-20.4,-1.34,17.)
+ var max_slide=0.
+ for i in 28:
+  g.update_drive(1./60.,0.,.95,true);max_slide=maxf(max_slide,g.vehicle.slip)
+ print("DRIFT max_lateral_mps=",max_slide)
+ check(max_slide>.65,"turn plus handbrake develops true lateral tyre slip")
+ var approach=crest-f*14.
+ settle_at(g,approach.x,approach.y,1.7430471,16.)
+ g.car.position.y=g.level.wheel_ground_at(approach.x,approach.y)+.12;g.reset_vehicle_motion(16.)
+ var gap=0.;var peak_vertical=0.;var flew=false;var landed=false
+ for i in 170:
+  g.update_drive(1./60.,.15,0.,false)
+  var clearance=g.car.position.y-g.level.wheel_ground_at(g.car.position.x,g.car.position.z)
+  if g.vehicle.airborne:
+   flew=true;gap=maxf(gap,clearance);peak_vertical=maxf(peak_vertical,g.vehicle.world_velocity.y)
+  elif flew and g.vehicle.longest_air_time>.14:
+   landed=true;break
+ print("CREST air_seconds=",g.vehicle.longest_air_time," max_gap_m=",gap," peak_vertical_mps=",peak_vertical," landing_mps=",g.vehicle.last_landing)
+ check(flew and g.vehicle.longest_air_time>.14 and gap>.20 and peak_vertical>.4,"real terrain crest launches car above collision surface under gravity")
+ check(landed and g.vehicle.last_landing>.1,"airborne vehicle actually lands")
+ settle_at(g,0.,0.,-PI/2.+.27,9.)
+ # Garage floor is solid and the angled path hits the east wall.
+ for i in 75:
+  g.update_drive(1./60.,0.,0.,false)
+  if g.vehicle.impact_count>0:break
+ var hit=g.vehicle.last_impact
+ var inc=g.vehicle.last_impact_incoming
+ var out=g.vehicle.last_impact_velocity
+ print("IMPACT impulse_mps=",hit," incoming=",inc," outgoing=",out)
+ check(hit>1. and g.vehicle.impact_count>0 and g.health<98.,"physical collision transfers an impulse and damages vehicle")
+ check(out.length()>.12 and out.length()<inc.length(),"collision retains nonzero glancing momentum and loses energy")
+ g.recover();g.paused=false
+ check(g.vehicle.world_velocity.length()<.001,"recovery clears physical momentum")
 func run(g):
  await frames(g,5)
  check(g.ui.cover.visible and not g.started,"main menu is visible")
+ graphics_regression(g)
  check(g.level.realistic.ground_material!=null and g.level.realistic.panorama()!=null,"photographic PBR terrain and licensed HDR sky loaded")
  check(g.level.water_material!=null and g.level.water_material.get_shader_parameter("panorama")!=null,"reflective lake material uses real environment")
  var ecology=g.level.data("instances")
@@ -80,6 +161,20 @@ func run(g):
  g.speed=0.;g.animate_cabin(.5);check(abs(g.speed_needle.rotation.z-needle_angle)>.3,"physical speedometer needle follows vehicle speed")
  g.speed=0.;g.steering=0.;g.cab_look=Vector2(.5,.2);g.place_drive_cam(1.0)
  check(g.drive_camera.current and abs(g.drive_camera.global_basis.z.x)>.15,"cabin mouse-look rotates driving camera");g.cab_look=Vector2.ZERO;g.place_drive_cam(1.0)
+ check(g.mirror_slots.size()==3 and g.mirror_slots[0].cam.cull_mask==7 and g.mirror_slots[1].surface.layers==8,"three real mirror cameras exclude recursive mirror surfaces")
+ if DisplayServer.get_name()!="headless":
+  g.graphics.set_value("reflection",0,false);g.graphics.set_value("mirror",3,false)
+  await frames(g,3);await RenderingServer.frame_post_draw
+  check(g.mirror_slots[0].active and g.mirror_slots[0].view.render_target_update_mode==SubViewport.UPDATE_ALWAYS and g.mirror_slots[0].updates>0,"realtime central mirror updates every rendered frame independently of lake")
+  check(g.mirror_slots[1].updates>0 or g.mirror_slots[2].updates>0,"visible side mirror uses its own live camera")
+  g.graphics.set_value("mirror",0,false)
+  check(g.mirror_slots[0].view.render_target_update_mode==SubViewport.UPDATE_DISABLED,"mirror quality off disables extra viewports")
+  g.graphics.apply_preset("high",false)
+ # RenderingServer.frame_post_draw resumes in idle context. CharacterBody3D
+ # uses the active frame delta, so deterministic manual stepping must begin
+ # inside the physics frame, not the very slow software GPU render tick.
+ await frames(g,1)
+ check(Engine.is_in_physics_frame(),"manual driving regression uses actual fixed physics frame")
  var pos=g.car.position;var oldfuel=g.fuel
  # Deterministic chassis throttle integrated at fixed steps; includes slide collisions through garage opening.
  for i in 150:g.update_drive(1./60.,1.,0.,false)
@@ -94,28 +189,34 @@ func run(g):
  var wheel_bottom=g.visual.to_global(Vector3(-.88,.396,1.36))
  check(abs(wheel_bottom.y-.355-g.level.wheel_ground_at(wheel_bottom.x,wheel_bottom.z))<.14,"visual tyre suspension follows the unchanged road collider")
  if g.level.reflection_view!=null:
-  g.in_cab=true;g.place_drive_cam(1.0);await frames(g,5);await RenderingServer.frame_post_draw
+  g.cam.make_current();g.cam.position=Vector3(82.1,3.2,-44.3);g.cam.look_at(Vector3(94,-.10,-31));await frames(g,5);await RenderingServer.frame_post_draw
   check(g.level.reflection_active and g.level.reflection_camera.cull_mask==1,"actual lake mirror camera enabled near pier")
   var main=get_viewport_camera(g)
   check(main!=null and abs(main.global_position.y+g.level.reflection_camera.global_position.y-2.*g.level.LAKE_Y)<.25,"mirror camera reflected over the lake plane")
   g.level.quality(true);check(not g.level.reflection_active and g.level.water_material.get_shader_parameter("has_planar")==0.,"economy disables extra lake render")
   g.level.quality(false)
+  g.cam.position=Vector3(85.,2.12,-43.);g.cam.look_at(Vector3(80.4,1.05,-56.));await frames(g,3);await RenderingServer.frame_post_draw
+  check(not g.level.reflection_active and g.level.reflection_view.render_target_update_mode==SubViewport.UPDATE_DISABLED,"offscreen lake culling actually stops reflection render")
  else:
   check(DisplayServer.get_name()=="headless","headless run skips graphical mirror workload")
  # Exercise an actual handoff/purchase at each destination using player positions to skip the long drive.
- g.speed=0.;g.car.position=Vector3(-44,.16,-97.8);g.exit_car()
+ g.speed=0.;g.car.position=Vector3(-44,.16,-97.8);g.reset_vehicle_motion();g.exit_car()
  var initial=g.money;g.do_action("gas");check(g.money==initial-14 and g.fuel>8.,"service-station exchange")
  g.car.position=Vector3(88,1,-37);g.do_action("unstow");check(g.held=="crate","unload parcel")
  g.do_action("deliver");check(g.jobs==1 and not g.job and g.money==initial-14+85,"paid complete delivery")
  check(g.save_game(),"save complete")
  var prev=g.money;g.money=-8;g.fuel=0.;check(g.load_game(),"load valid slot")
  check(g.money==prev and g.jobs==1 and g.fuel>8. and g.fixed.engine,"economy, vehicle and job persist")
+ g.graphics.set_value("msaa",0,false);check(g.load_game() and g.get_viewport().msaa_3d==0,"loading an old-format game save does not replace graphics preferences")
+ g.graphics.apply_preset("high",false)
  g.ui.showjournal();check(g.ui.mapwin.visible,"interactive journal")
  g.recover();check(g.car.position.distance_to(Vector3.ZERO)<1.,"stranded-car recovery")
+ await frames(g,1)
+ physics_regression(g)
  print("RESULT failures=",failures);await g.shutdown(0 if failures==0 else 1)
 func route_test(g):
  # Reference driver: the vehicle is reset only at the garage. No destination teleport.
- g.speed=0.;g.car.position=Vector3(0,.12,0);g.car.rotation=Vector3.ZERO;g.car.velocity=Vector3.ZERO;g.visual.rotation=Vector3.ZERO;g.health=98.;g.steering=0.;g.sample_t=0.
+ g.speed=0.;g.car.position=Vector3(0,.12,0);g.car.rotation=Vector3.ZERO;g.car.velocity=Vector3.ZERO;g.visual.rotation=Vector3.ZERO;g.health=98.;g.steering=0.;g.sample_t=0.;g.reset_vehicle_motion()
  var paths=g.level.routes
  var way=[Vector2(0,-5),Vector2(-1,-10),Vector2(-1.3,-13),Vector2(.6,-16.3),Vector2(4.5,-18.5),Vector2(9.,-19.4)]
  for n in range(184,148,-3):

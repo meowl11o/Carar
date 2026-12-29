@@ -1,0 +1,244 @@
+extends RefCounted
+## Compact, fixed-step bicycle/traction model on the game's existing physical
+## CharacterBody3D chassis. Velocity lives in WORLD space; yaw never simply
+## rotates momentum. Four ground probes tune grip and the damped visual springs.
+## Collision and gravity are resolved by move_and_slide, not terrain snapping.
+
+const GRAVITY=9.81
+const WHEELBASE=2.70
+const TRACK=1.76
+const WHEEL_RADIUS=.355
+var world_velocity:Vector3=Vector3.ZERO
+var lateral_speed:float=0.
+var slip:float=0.
+var slip_angle:float=0.
+var yaw_rate:float=0.
+var airborne:bool=false
+var air_time:float=0.
+var longest_air_time:float=0.
+var contacts:int=0
+var last_impact:float=0.
+var last_impact_incoming:Vector3=Vector3.ZERO
+var last_impact_velocity:Vector3=Vector3.ZERO
+var last_impact_normal:Vector3=Vector3.ZERO
+var impact_count:int=0
+var last_landing:float=0.
+var launch_count:int=0
+var road_mu:float=.80
+var ground_rise:float=0.
+var pitch_rate:float=0.
+var roll_rate:float=0.
+var ride_rate:float=0.
+var last_position:Vector3=Vector3.ZERO
+var last_speed:float=0.
+var initialized:bool=false
+
+func reset(g,initial_speed:float=0.) -> void:
+ var heading:Vector3=-g.car.global_basis.z
+ heading.y=0.;heading=heading.normalized()
+ world_velocity=heading*initial_speed
+ g.car.velocity=world_velocity
+ g.car.floor_snap_length=.16
+ g.speed=initial_speed
+ lateral_speed=0.;slip=0.;slip_angle=0.;yaw_rate=0.;airborne=false
+ air_time=0.;longest_air_time=0.;contacts=0.;last_impact=0.;impact_count=0;last_landing=0.;launch_count=0
+ last_impact_incoming=Vector3.ZERO;last_impact_velocity=Vector3.ZERO;last_impact_normal=Vector3.ZERO
+ ground_rise=0.;pitch_rate=0.;roll_rate=0.;ride_rate=0.
+ last_position=g.car.global_position;last_speed=initial_speed;initialized=true
+
+func _probe(g,offset:Vector3=Vector3.ZERO)->Array:
+ var p:Vector3=g.car.global_position+offset
+ var basis:Basis=g.car.global_basis
+ var fl:Vector3=p+basis*Vector3(-TRACK*.5,0,-1.34)
+ var fr:Vector3=p+basis*Vector3(TRACK*.5,0,-1.34)
+ var rl:Vector3=p+basis*Vector3(-TRACK*.5,0,1.36)
+ var rr:Vector3=p+basis*Vector3(TRACK*.5,0,1.36)
+ return [g.level.wheel_ground_at(fl.x,fl.z),g.level.wheel_ground_at(fr.x,fr.z),g.level.wheel_ground_at(rl.x,rl.z),g.level.wheel_ground_at(rr.x,rr.z)]
+
+func _mean(h:Array)->float:return (float(h[0])+float(h[1])+float(h[2])+float(h[3]))*.25
+
+func _spring_pose(g,dt:float,h:Array,grounded:bool,long_force:float,side_force:float)->void:
+ var target_y=-.035
+ var target_pitch:float=g.visual.rotation.x
+ var target_roll:float=g.visual.rotation.z
+ if grounded:
+  target_y=clampf(_mean(h)-g.car.global_position.y-.035,-.27,.065)
+  target_pitch=atan2((float(h[0])+float(h[1])-float(h[2])-float(h[3]))*.5,WHEELBASE)
+  target_roll=atan2((float(h[1])+float(h[3])-float(h[0])-float(h[2]))*.5,TRACK)
+  # Acceleration moves the sprung mass rearwards, braking pitches it forwards.
+  target_pitch+=clampf(long_force*.009,-.14,.085)
+  target_roll+=clampf(side_force*.012,-.19,.19)
+  pitch_rate+=((target_pitch-g.visual.rotation.x)*76.-pitch_rate*13.)*dt
+  roll_rate+=((target_roll-g.visual.rotation.z)*72.-roll_rate*12.)*dt
+ else:
+  # No terrain pose imposed on a flying chassis. Springs extend, existing
+  # angular motion decays slowly until tyre contact returns.
+  target_y=.035
+  pitch_rate*=exp(-dt*1.1);roll_rate*=exp(-dt*1.1)
+ ride_rate+=((target_y-g.visual.position.y)*104.-ride_rate*17.)*dt
+ g.visual.position.y=clampf(g.visual.position.y+ride_rate*dt,-.36,.10)
+ g.visual.rotation.x=clampf(g.visual.rotation.x+pitch_rate*dt,-.82,.82)
+ g.visual.rotation.z=clampf(g.visual.rotation.z+roll_rate*dt,-1.10,1.10)
+ contacts=0
+ if grounded:
+  # Count independently sampled wheel contact within suspension travel.
+  var offsets:Array=[Vector3(-TRACK*.5,.396,-1.34),Vector3(TRACK*.5,.396,-1.34),Vector3(-TRACK*.5,.396,1.36),Vector3(TRACK*.5,.396,1.36)]
+  for i in 4:
+   var wheel:Vector3=g.visual.to_global(offsets[i])
+   if wheel.y-WHEEL_RADIUS-float(h[i])<.24:contacts+=1
+
+func step(g,dt:float,gas:float,turn:float,brake:bool)->void:
+ if not initialized or g.car.global_position.distance_to(last_position)>2.0 or absf(float(g.speed)-last_speed)>.06:
+  reset(g,float(g.speed))
+ g.sample_t-=dt
+ if g.sample_t<=0.:
+  g.sample_t=.12;g.road=g.level.road_at(g.car.global_position)
+ # Legacy road_at values: asphalt 1.0, gravel .85, grass/dirt .62.
+ var road_value:float=clampf(float(g.road),.45,1.0)
+ road_mu=clampf(lerpf(.43,.97,(road_value-.62)/.38),.34,.97)
+ var h0:Array=_probe(g)
+ var avg0:float=_mean(h0)
+ var at_ground:bool=g.car.is_on_floor()
+ if not airborne and not at_ground and absf(g.car.global_position.y-avg0)<.14 and world_velocity.y<=.1:
+  at_ground=true
+ var horizontal:Vector3=Vector3(world_velocity.x,0.,world_velocity.z)
+ var forward:Vector3=-g.car.global_basis.z;forward.y=0.;forward=forward.normalized()
+ var right:Vector3=g.car.global_basis.x;right.y=0.;right=right.normalized()
+ var longitudinal:float=horizontal.dot(forward)
+ var side:float=horizontal.dot(right)
+ var old_long:float=longitudinal
+ var old_horizontal:Vector3=horizontal
+ var vmag:float=horizontal.length()
+ g.steering=move_toward(float(g.steering),turn*lerpf(.53,.235,clampf(vmag/20.,0.,1.)),dt*1.9)
+ if at_ground:
+  var health_factor:float=.4+.6*float(g.health)/100.
+  var drive_force:float=(gas*(6.4 if gas>=0. else 4.1)*road_value*health_factor) if g.running else 0.
+  var braking:bool=gas*longitudinal<-.06
+  if braking:drive_force=gas*minf(13.8,road_mu*GRAVITY*1.50)
+  # Tire rolling resistance is small under load; neutral coasts naturally.
+  var resistance:float=(.40+absf(longitudinal)*.043) if absf(gas)>.01 and g.running else (1.30+absf(longitudinal)*.10)
+  longitudinal+=drive_force*dt
+  longitudinal=move_toward(longitudinal,0.,resistance*dt)
+  # Gravity acting along the local road grade; no height correction of chassis.
+  var grade:float=(float(h0[0])+float(h0[1])-float(h0[2])-float(h0[3]))*.5/WHEELBASE
+  if vmag>.30 or absf(gas)>.01:
+   longitudinal+=clampf(-GRAVITY*grade,-3.3,3.3)*dt
+  if brake:
+   longitudinal=move_toward(longitudinal,0.,(7.5+road_mu*7.0)*dt)
+  longitudinal=clampf(longitudinal,-5.7,22.5*road_value)
+  horizontal=forward*longitudinal+right*side
+  # Bicycle yaw target, limited by available tyre friction at speed. Rear
+  # handbrake lowers lateral traction and promotes oversteer instead of a snap.
+  var target_yaw:float=longitudinal/WHEELBASE*tan(float(g.steering))
+  if brake and vmag>4.0:target_yaw*=1.24
+  var yaw_cap:float=3.0 if vmag<4. else maxf(.64,road_mu*GRAVITY/maxf(vmag,3.)*1.45)
+  if brake and vmag>4.:yaw_cap=maxf(yaw_cap,1.25)
+  target_yaw=clampf(target_yaw,-yaw_cap,yaw_cap)
+  yaw_rate=lerpf(yaw_rate,target_yaw,minf(1.,dt*(15. if vmag<7. else 7.5)))
+ else:
+  # No powered acceleration or artificial steering in the air.
+  horizontal*=exp(-dt*.035)
+  yaw_rate*=exp(-dt*.7)
+ g.car.rotate_y(yaw_rate*dt)
+ forward=-g.car.global_basis.z;forward.y=0.;forward=forward.normalized()
+ right=g.car.global_basis.x;right.y=0.;right=right.normalized()
+ longitudinal=horizontal.dot(forward);side=horizontal.dot(right)
+ if at_ground:
+  # Finite lateral impulse means momentum can exceed tyre grip. A high-speed
+  # turn, loose gravel, or locked rear wheels thus develops measurable slip.
+  var grip:float=road_mu*GRAVITY*(.26 if brake and vmag>3.8 else 1.12)
+  if vmag<3.0 and not brake:grip*=1.35
+  var side_target:float=move_toward(side,0.,grip*dt)
+  var decay:float=lerpf(7.,13.,road_mu)*(0.50 if brake and vmag>3.8 else 1.)
+  side=lerpf(side,side_target,minf(1.,dt*decay*5.))
+  horizontal=forward*longitudinal+right*side
+ # Vertical velocity is independent of planar yaw and is carried off crests.
+ # Probe ahead to decide when the road falls away faster than the body rises.
+ # move_and_slide resolves contact; never assign car.position.y from the road.
+ var vertical:float=world_velocity.y
+ var takeoff:bool=false
+ if at_ground:
+  var ahead_sec:float=.085
+  var next_h:Array=_probe(g,horizontal*ahead_sec)
+  var next_rise:float=(_mean(next_h)-avg0)/ahead_sec
+  takeoff=vmag>5.5 and ground_rise>.65 and next_rise<ground_rise-.65
+  if takeoff:
+   vertical=clampf(ground_rise,.70,7.0)-GRAVITY*dt
+   g.car.floor_snap_length=0.
+  else:
+   # Small contact preload permits driving up real slopes; low-speed snap
+   # helps garage floor seams, but is deliberately absent during launches.
+   vertical=-maxf(.42,GRAVITY*dt)
+   g.car.floor_snap_length=.15 if vmag<4. else .055
+ else:
+  vertical-=GRAVITY*dt
+  g.car.floor_snap_length=0.
+ var incoming:Vector3=Vector3(horizontal.x,vertical,horizontal.z)
+ var old_y:float=g.car.global_position.y
+ g.car.velocity=incoming
+ g.car.move_and_slide()
+ var on_floor:bool=g.car.is_on_floor()
+ var measured_rise:float=(g.car.global_position.y-old_y)/maxf(dt,.0001)
+ var post:Vector3=Vector3(g.car.velocity.x,0.,g.car.velocity.z)
+ # CharacterBody may slide vertically along an incline. Preserve that
+ # movement's planar direction; vertical motion stores actual ballistic speed.
+ var wall_hit:bool=false
+ for i in g.car.get_slide_collision_count():
+  var c:KinematicCollision3D=g.car.get_slide_collision(i)
+  var raw_n:Vector3=c.get_normal()
+  if absf(raw_n.y)>.58:continue
+  var normal:Vector3=Vector3(raw_n.x,0.,raw_n.z).normalized()
+  if normal.length_squared()<.2:continue
+  var v:Vector3=horizontal if not wall_hit else post
+  var inward:float=maxf(0.,-v.dot(normal))
+  if inward<.16:continue
+  wall_hit=true
+  # Impulse per unit mass with a small restitution and tangential loss. The
+  # glancing component deliberately survives; no speed=0 shortcut on impact.
+  var restitution:float=.12 if inward>1.8 else 0.
+  var tangent:Vector3=v+normal*inward
+  post=tangent*(1.-clampf(inward*.025,.045,.30))+normal*inward*restitution
+  var arm:Vector3=c.get_position()-g.car.global_position;arm.y=0.
+  yaw_rate+=clampf(arm.cross(normal*inward).y*.13,-1.25,1.25)
+  roll_rate+=clampf(normal.dot(right)*inward*.095,-1.25,1.25)
+  pitch_rate+=clampf(-normal.dot(forward)*inward*.070,-1.1,1.1)
+  last_impact=inward*(1.+restitution);last_impact_incoming=v
+  last_impact_velocity=post;last_impact_normal=normal;impact_count+=1
+  if inward>3.8 and g.impact_t<=0.:
+   g.health=maxf(0.,float(g.health)-inward*1.8);g.impact_t=1.
+   g.sound("thud");g.ui.say("Удар! Состояние %d%%"%int(g.health))
+ # Avoid microscopic slope-slide creep after the handbrake at rest.
+ if on_floor and brake and post.length()<.22:post=Vector3.ZERO
+ if on_floor and not airborne:
+  ground_rise=lerpf(ground_rise,clampf(measured_rise,-7.,7.),minf(1.,dt*12.))
+ if not on_floor:
+  if not airborne:
+   launch_count+=1;air_time=0.
+  airborne=true;air_time+=dt;longest_air_time=maxf(longest_air_time,air_time)
+  vertical=g.car.velocity.y
+  # Some slope collisions can alter the y component while not classified as
+  # floor. Use actual resulting motion, not a fabricated ground height.
+ else:
+  if airborne:
+   # The rise estimate belonged to the previous terrain contact. Discard
+   # it on touchdown to prevent a false second launch on a flat road.
+   ground_rise=0.
+   last_landing=maxf(0.,-incoming.y)
+   longest_air_time=maxf(longest_air_time,air_time)
+   ride_rate-=clampf(last_landing*.085,0.,.70)
+   if last_landing>7.5 and g.impact_t<=0.:
+    g.health=maxf(0.,float(g.health)-(last_landing-7.5)*2.5);g.impact_t=.7;g.sound("thud")
+  airborne=false;air_time=0.
+  vertical=0.
+  if takeoff:ground_rise=maxf(ground_rise,measured_rise)
+ world_velocity=Vector3(post.x,vertical,post.z)
+ g.car.velocity=world_velocity
+ forward=-g.car.global_basis.z;forward.y=0.;forward=forward.normalized()
+ right=g.car.global_basis.x;right.y=0.;right=right.normalized()
+ g.speed=post.dot(forward);lateral_speed=post.dot(right)
+ slip=absf(lateral_speed);slip_angle=atan2(lateral_speed,maxf(absf(float(g.speed)),.2))
+ var h1:Array=_probe(g)
+ var drive_acc:float=(float(g.speed)-old_long)/maxf(dt,.0001)
+ var lateral_acc:float=(post-old_horizontal).dot(right)/maxf(dt,.0001)
+ _spring_pose(g,dt,h1,on_floor,clampf(drive_acc,-18.,10.),clampf(lateral_acc,-16.,16.))
+ last_position=g.car.global_position;last_speed=float(g.speed)

@@ -1,5 +1,9 @@
 extends CanvasLayer
 var game
+var settings_open=false
+var settings_initial=true
+var settings_panel:Control
+const GRAPHICS_PANEL=preload("res://scripts/graphics_panel.gd")
 var root:Control
 var hud:Control
 var cover:Control
@@ -70,14 +74,16 @@ func setup(g):
  logtext=txt(sheet,"",Vector2(560,70),Vector2(360,390),16,MILK);logtext.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;logtext.vertical_alignment=VERTICAL_ALIGNMENT_TOP
  txt(sheet,"TAB / ESC   ЗАКРЫТЬ                    ●  ТЫ    ◯  АВТОМОБИЛЬ",Vector2(25,465),Vector2(848,46),15,MINT,true)
 func showmenu(initial):
- for c in cover.get_children():c.queue_free()
+ settings_open=false;settings_panel=null
+ for c in cover.get_children():
+  c.hide();c.queue_free()
  cover.visible=true;hud.visible=false;mapwin.visible=false
  page=panel(cover,Vector2(0,0),Vector2(492,720),Color(.032,.065,.060,.91),0)
  page.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE);page.offset_right=492
  panel(page,Vector2(36,47),Vector2(52,5),GOLD,0)
  txt(page,"БЕРЕГОВОЕ   /   МАЙ 1998",Vector2(36,54),Vector2(440,50),20,GOLD,true)
  txt(page,"MY SPRING\nCARAR",Vector2(30,111),Vector2(453,146),67,MILK,true)
- txt(page,"ПОДОРОЖНАЯ  •  ВЫПУСК 04",Vector2(39,263),Vector2(425,26),16,MINT,true)
+ txt(page,"ПОДОРОЖНАЯ  •  ВЫПУСК 05",Vector2(39,263),Vector2(425,26),16,MINT,true)
  var blurb=txt(page,"За воротами пахнет сырой землёй.\nВ гараже ждёт недособранный универсал.\nДо пристани всего один хороший запуск.",Vector2(39,309),Vector2(430,89),17,MILK)
  if not initial:blurb.text="Смена приостановлена.\nМир и автомобиль ждут тебя."
  var y=426
@@ -90,10 +96,22 @@ func showmenu(initial):
   btn(page,"Записать в гаражную книгу",Vector2(38,y+59),Vector2(412,38),func():game.save_game();game.resume_game();say("Смена записана."))
   btn(page,"Эвакуировать машину домой",Vector2(38,y+105),Vector2(412,38),func():game.recover();game.resume_game())
  var yy=582 if not initial else 540
- btn(page,"Графика: "+("экономная" if game.level.low else "детальная"),Vector2(38,yy),Vector2(253,39),func():game.level.quality(not game.level.low);showmenu(initial))
+ btn(page,"Настройки графики",Vector2(38,yy),Vector2(253,39),func():showgraphics(initial))
  btn(page,"Звук: "+("выкл" if game.muted else "вкл"),Vector2(302,yy),Vector2(148,39),func():game.toggle_mute();showmenu(initial))
  btn(page,"Выход",Vector2(38,yy+48),Vector2(412,37),func():game.quit_game())
- txt(page,"БЕРЕГОВОЙ АВТОКЛУБ     •     0.4",Vector2(38,665),Vector2(415,27),13,MINT,true)
+ txt(page,"БЕРЕГОВОЙ АВТОКЛУБ     •     0.5",Vector2(38,665),Vector2(415,27),13,MINT,true)
+func showgraphics(initial=true):
+ if settings_open:return
+ settings_initial=initial;settings_open=true;cover.visible=true;hud.visible=false;mapwin.visible=false
+ if page:page.hide()
+ settings_panel=GRAPHICS_PANEL.new();cover.add_child(settings_panel);settings_panel.setup(game.graphics,func():close_graphics())
+func graphics_visible()->bool:
+ return settings_open and is_instance_valid(settings_panel) and settings_panel.visible
+func close_graphics():
+ if not settings_open:return
+ settings_open=false
+ if is_instance_valid(settings_panel):settings_panel.hide();settings_panel.queue_free()
+ settings_panel=null;showmenu(settings_initial)
 func confirm_new():
  for c in page.get_children():c.queue_free()
  txt(page,"НАЧАТЬ СНАЧАЛА?",Vector2(38,142),Vector2(420,85),32,GOLD,true)
@@ -101,6 +119,8 @@ func confirm_new():
  btn(page,"Да, новая смена",Vector2(38,332),Vector2(412,49),func():game.start_session(false),true)
  btn(page,"Назад",Vector2(38,399),Vector2(412,42),func():showmenu(true))
 func play():
+ settings_open=false
+ if is_instance_valid(settings_panel):settings_panel.hide();settings_panel.queue_free();settings_panel=null
  cover.visible=false;hud.visible=true;mapwin.visible=false
 func showjournal():
  cover.visible=false;hud.visible=false;mapwin.visible=true

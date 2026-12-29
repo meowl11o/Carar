@@ -1,6 +1,7 @@
 extends Node3D
 const LV=preload("res://scripts/level.gd")
 const UI=preload("res://scripts/ui.gd")
+const GRAPHICS=preload("res://scripts/graphics.gd")
 const SAVE="user://beregovo_shift_v1.json"
 const PARTS=["engine","radiator","battery","wheel","oil","cool","fuel","crate"]
 const LABELS={"engine":"Двигатель","radiator":"Радиатор","battery":"Аккумулятор","wheel":"Левое переднее колесо","oil":"Канистра масла","cool":"Канистра тосола","fuel":"Канистра бензина","crate":"Почтовый ящик"}
@@ -12,6 +13,7 @@ const LUGS={"engine":[Vector3(-.24,.18,-.21),Vector3(.24,.18,-.21),Vector3(.17,.
 const SIZE={"engine":Vector3(.62,.44,.60),"radiator":Vector3(.56,.39,.1),"battery":Vector3(.3,.27,.21),"wheel":Vector3(.235,.71,.71),"oil":Vector3(.29,.4,.16),"cool":Vector3(.29,.4,.16),"fuel":Vector3(.29,.4,.16),"crate":Vector3(.72,.33,.50)}
 var level
 var ui
+var graphics
 var car:CharacterBody3D
 var player:CharacterBody3D
 var pivot:Node3D
@@ -24,6 +26,7 @@ var drive_camera:Camera3D
 var cap=Vector2.ZERO
 var cab_look=Vector2.ZERO
 var contact_shadow:MeshInstance3D
+var contact_strength=1.
 var steering_visual:Node3D
 var speed_needle:Node3D
 var rpm_needle:Node3D
@@ -31,6 +34,12 @@ var mirror_surface:MeshInstance3D
 var mirror_view:SubViewport
 var mirror_cam:Camera3D
 var mirror_timer=0.
+var mirror_slots:Array=[]
+var mirror_quality:int=2
+var mirror_interval:float=.0667
+var mirror_width:int=320
+var mirror_environment:Environment
+var mirror_update_count:int=0
 var lamps:Array=[]
 var items={}
 var fixed={}
@@ -47,6 +56,7 @@ var mapmode=false
 var paused=false
 var started=false
 var speed=0.
+var vehicle=preload("res://scripts/vehicle_dynamics.gd").new()
 var steering=0.
 var fuel=0.
 var oil=0.
@@ -89,23 +99,26 @@ func mat(col):
  var m=StandardMaterial3D.new();m.albedo_color=col;return m
 func _ready():
  debug_flags=OS.get_cmdline_user_args()
- if "--selftest" in debug_flags or "--capture" in debug_flags or "--compat-save-test" in debug_flags:savepath="user://spring_autotest_tmp.json";state_test=true
+ if "--selftest" in debug_flags or "--capture" in debug_flags or "--compat-save-test" in debug_flags or "--bench-graphics" in debug_flags or "--capture-aa" in debug_flags:savepath="user://spring_autotest_tmp.json";state_test=true
  level=LV.new();add_child(level)
  car=CharacterBody3D.new();car.name="Ladoga_04";add_child(car);car.floor_snap_length=.44;car.floor_max_angle=deg_to_rad(50);car.collision_layer=2;car.collision_mask=1
  collision(car,bbox(Vector3(1.70,1.38,4.06)),Vector3(0,.685,0))
  visual=Node3D.new();car.add_child(visual);visual.position.y=-.035;visual.add_child(obj("wagon")) # visual tyre contact correction, collision body/fit positions untouched
  contact_shadow=MeshInstance3D.new();var sh=PlaneMesh.new();sh.size=Vector2(2.40,4.72);sh.subdivide_width=12;sh.subdivide_depth=24;contact_shadow.mesh=sh;add_child(contact_shadow)
  var occ=ShaderMaterial.new();occ.shader=load("res://art/v04_contact_shadow.gdshader");occ.set_shader_parameter("ao_tex",load("res://art/scans/contact_ao.png"))
+ if ResourceLoader.exists("res://art/road_height_v5.png"):occ.set_shader_parameter("road_height",load("res://art/road_height_v5.png"))
  contact_shadow.material_override=occ;contact_shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;contact_shadow.layers=2
  visual.add_child(obj("column"))
  steering_visual=obj("steering");visual.add_child(steering_visual);steering_visual.position=Vector3(-.414,1.091,-.327)
  speed_needle=obj("needle");visual.add_child(speed_needle);speed_needle.position=Vector3(-.531,1.127,-.416)
  rpm_needle=obj("needle");visual.add_child(rpm_needle);rpm_needle.position=Vector3(-.342,1.127,-.416);rpm_needle.scale=Vector3(.92,.92,.92)
- # True rearview texture in normal graphics. Economy and headless runs skip the extra rendering.
- mirror_view=SubViewport.new();mirror_view.size=Vector2i(320,120);mirror_view.render_target_update_mode=SubViewport.UPDATE_DISABLED;mirror_view.transparent_bg=false;add_child(mirror_view);mirror_view.world_3d=get_world_3d()
- mirror_cam=Camera3D.new();mirror_view.add_child(mirror_cam);mirror_cam.current=true;mirror_cam.fov=52;mirror_cam.near=.04;mirror_cam.far=170
- mirror_surface=MeshInstance3D.new();var mirr=QuadMesh.new();mirr.size=Vector2(.192,.067);mirror_surface.mesh=mirr
- var mmirror=StandardMaterial3D.new();mmirror.albedo_texture=mirror_view.get_texture();mmirror.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mmirror.uv1_scale=Vector3(-1.,1.,1.);mmirror.uv1_offset=Vector3(1.,0.,0.);mirror_surface.material_override=mmirror;mirror_surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;visual.add_child(mirror_surface);mirror_surface.position=Vector3(0,1.469,-.352);mirror_surface.visible=false
+ # Real local optical viewpoints. The mirror render layer is excluded from
+ # every mirror camera, avoiding recursive feedback and unnecessary rendering.
+ mirror_environment=level.env.duplicate() as Environment
+ mirror_environment.ssao_enabled=false;mirror_environment.ssil_enabled=false;mirror_environment.ssr_enabled=false
+ mirror_environment.volumetric_fog_enabled=false;mirror_environment.glow_enabled=false
+ for side in [0,-1,1]:create_vehicle_mirror(side)
+ mirror_view=mirror_slots[0].view;mirror_cam=mirror_slots[0].cam;mirror_surface=mirror_slots[0].surface
  for lx in [-.60,.60]:
   var lamp=SpotLight3D.new();visual.add_child(lamp);lamp.position=Vector3(lx,.819,-2.27);lamp.rotation.x=-.044;lamp.spot_range=34.;lamp.spot_angle=29.;lamp.spot_attenuation=1.1;lamp.light_color=Color("#ffe3a7");lamp.light_energy=2.2;lamp.visible=false;lamps.append(lamp)
  bonnet=obj("bonnet");visual.add_child(bonnet);bonnet.position=Vector3(0,1.012,-.95)
@@ -123,6 +136,7 @@ func _ready():
  marker=MeshInstance3D.new();var sm=SphereMesh.new();sm.radius=.033;sm.height=.066;sm.radial_segments=9;sm.rings=4;marker.mesh=sm
  var mm=mat(Color("#ffbf55"));mm.emission_enabled=true;mm.emission=Color("#ffb447");mm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mm.no_depth_test=false;marker.material_override=mm;marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(marker);marker.visible=false
  make_audio()
+ graphics=GRAPHICS.new();graphics.setup(self)
  ui=UI.new();add_child(ui);ui.setup(self)
  reset_state();cam.make_current();menu_camera();ui.showmenu(true)
  if state_test:call_deferred("testboot")
@@ -152,6 +166,7 @@ func set_parent(body:Node3D,par:Node3D,p:Vector3):
 func reset_state():
  cab_look=Vector2.ZERO;held="";tool=false;hood=true;driving=false;running=false;in_cab=false;speed=0.;car.velocity=Vector3.ZERO;steering=0.;tyre_angle=0.;hour=8.15;oil=0.;fuel=0.;coolant=0.;health=98.;money=68;jobs=0;job=false;loaded=false;contents={"oil":1,"cool":1,"fuel":1}
  car.position=Vector3(0,.16,0);car.rotation=Vector3.ZERO;visual.rotation=Vector3.ZERO;visual.position.y=-.035
+ reset_vehicle_motion()
  player.position=Vector3(-2.58,.18,-3.39);player.rotation.y=-2.43;pivot.rotation.x=-.14;player.velocity=Vector3.ZERO
  for k in PARTS:
   var b=items[k];b.freeze=true;b.visible=k!="crate";b.collision_layer=8 if k!="crate" else 0
@@ -173,6 +188,7 @@ func menu_camera():
  cam.position=Vector3(8.9+sin(a)*.95,3.28+sin(a*.4)*.20,-13.7+cos(a)*.37)
  cam.look_at(Vector3(-.65,1.16,-.1))
 func _process(dt):
+ update_vehicle_mirrors(dt)
  if not started:menu_t+=dt;menu_camera();update_contact_shadow();return
  if paused:return
  if mapmode:ui.map.queue_redraw();return
@@ -181,6 +197,8 @@ func _process(dt):
  update_contact_shadow()
  ui.tick(dt)
 func _unhandled_input(e):
+ if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE and ui!=null and ui.graphics_visible():
+  ui.close_graphics();get_viewport().set_input_as_handled();return
  if not started:return
  if e is InputEventKey and e.pressed and not e.echo:
   if e.keycode==KEY_ESCAPE:
@@ -393,8 +411,8 @@ func enter_car():
  driving=true;tool=false;in_cab=true;cab_look=Vector2.ZERO;marker.visible=false;player.collision_layer=0;player.collision_mask=0;drive_camera.make_current();place_drive_cam(1.)
  ui.say("I: ключ зажигания. C: вид снаружи.");sound("thud")
 func exit_car():
- if abs(speed)>1.3:ui.say("Сначала остановись.");return
- driving=false;speed=0;player.collision_layer=4;player.collision_mask=3;player.position=car.to_global(Vector3(-1.58,.16,-.12));player.velocity=Vector3.ZERO;player.rotation.y=car.rotation.y-PI/2;pivot.rotation.x=-.10;eye.make_current();wheel_audio.stop();sound("thud")
+ if maxf(absf(speed),Vector2(vehicle.world_velocity.x,vehicle.world_velocity.z).length())>1.3:ui.say("Сначала остановись.");return
+ driving=false;speed=0;player.collision_layer=4;player.collision_mask=3;player.position=car.to_global(Vector3(-1.58,.16,-.12));player.velocity=Vector3.ZERO;player.rotation.y=car.rotation.y-PI/2;pivot.rotation.x=-.10;eye.make_current();wheel_audio.stop();reset_vehicle_motion();sound("thud")
 func ignition():
  if running:running=false;motor.stop();ui.say("Зажигание выключено.");return
  var why=missing()
@@ -405,56 +423,39 @@ func gear():
  if abs(speed)<.35:return "N"
  return str(clampi(int(abs(speed)/5.5)+1,1,4))
 func update_drive(dt,gas,turn,brake):
- sample_t-=dt
- if sample_t<=0:sample_t=.24;road=level.road_at(car.position)
- var before=speed
- var want=gas*(6.4 if gas>=0 else 4.1)*road*(.40+.60*health/100.)
- if gas*speed<-.01:want=gas*13.8
- if not running:want=0.
- speed+=want*dt
- speed=move_toward(speed,0.,dt*((.40+abs(speed)*.043) if abs(gas)>.01 and running else 1.30+abs(speed)*.10))
- if brake:speed=move_toward(speed,0.,dt*17.5)
- speed=clampf(speed,-5.7,22.5*road)
- steering=move_toward(steering,turn*lerpf(.53,.235,clampf(abs(speed)/20,0.,1.)),dt*1.9)
- car.rotate_y(speed/2.70*tan(steering)*dt)
- var forward=-car.basis.z
- car.velocity.x=forward.x*speed;car.velocity.z=forward.z*speed;car.velocity.y-=18*dt
- car.move_and_slide()
- for i in car.get_slide_collision_count():
-  var c=car.get_slide_collision(i)
-  if abs(c.get_normal().y)<.50 and car.velocity.length()>.3:
-   if abs(before)>4. and impact_t<=0:
-    health=maxf(0,health-abs(before)*1.8);impact_t=1.;sound("thud");ui.say("Удар! Состояние %d%%"%int(health))
-   speed=move_toward(speed,0,abs(speed)*.75+.3);break
- # Visual four-contact suspension fitting. The CharacterBody collision,
- # speed, steering and all physics/inventory rules remain unchanged.
- var fl=car.to_global(Vector3(-.88,0,-1.34));var fr=car.to_global(Vector3(.88,0,-1.34))
- var rl=car.to_global(Vector3(-.88,0,1.36));var rr=car.to_global(Vector3(.88,0,1.36))
- var hfl=level.wheel_ground_at(fl.x,fl.z);var hfr=level.wheel_ground_at(fr.x,fr.z)
- var hrl=level.wheel_ground_at(rl.x,rl.z);var hrr=level.wheel_ground_at(rr.x,rr.z)
- var tilt=atan2((hfl+hfr-hrl-hrr)*.5,2.70)
- var cross_tilt=atan2((hfr+hrr-hfl-hrl)*.5,1.76)
- var target_y=-.035
- if car.is_on_floor():target_y=clampf((hfl+hfr+hrl+hrr)*.25-car.global_position.y-.035,-.20,.025)
- visual.position.y=lerpf(visual.position.y,target_y,minf(1.,dt*7.))
- visual.rotation.x=lerpf(visual.rotation.x,tilt,minf(1.,dt*5.));visual.rotation.z=lerpf(visual.rotation.z,cross_tilt-steering*speed*.012,minf(1.,dt*4.))
+ vehicle.step(self,float(dt),float(gas),float(turn),bool(brake))
  tyre_angle-=speed/.355*dt
  for w in wheels:w.rotation.x=tyre_angle
- if fixed.wheel:items.wheel.rotation.x=tyre_angle
+ if not wheels.is_empty():wheels[0].rotation.y=steering
+ if fixed.wheel:
+  items.wheel.rotation.x=tyre_angle;items.wheel.rotation.y=steering
  if running:
   fuel=maxf(0,fuel-dt*(.00045+.0038*abs(gas)+abs(speed)*.0004));health=maxf(0,health-abs(speed)*dt*.00045)
   motor.pitch_scale=clampf(.76+fmod(abs(speed),5.5)*.24+abs(gas)*.26,.68,2.4)
   if fuel<=0 or health<=0:running=false;motor.stop();ui.say("Мотор заглох.")
- if abs(speed)>2 and not wheel_audio.playing:wheel_audio.play()
- elif abs(speed)<=2 and wheel_audio.playing:wheel_audio.stop()
- wheel_audio.pitch_scale=clampf(.73+abs(speed)*.047,.72,2)
+ var ground_speed=Vector2(vehicle.world_velocity.x,vehicle.world_velocity.z).length()
+ var tyre_contact=ground_speed>2. and not vehicle.airborne
+ if tyre_contact and not wheel_audio.playing:wheel_audio.play()
+ elif not tyre_contact and wheel_audio.playing:wheel_audio.stop()
+ wheel_audio.pitch_scale=clampf(.73+ground_speed*.047+vehicle.slip*.025,.72,2)
+ wheel_audio.volume_db=lerpf(-20.,-9.,clampf(vehicle.slip/5.,0.,1.))
  if car.position.y<-2.35 or abs(car.position.x)>192 or car.position.z>96 or car.position.z<-196:recover();ui.say("Эвакуатор вернул машину в гараж.")
+ elif absf(car.rotation.x)>1.10 or absf(car.rotation.z)>1.10 or (vehicle.airborne and absf(visual.rotation.z)>1.03):
+  recover();ui.say("Машина перевернулась. Эвакуатор вернул её домой.")
+func reset_vehicle_motion(initial_speed:float=0.):
+ vehicle.reset(self,initial_speed)
+ if not wheels.is_empty():wheels[0].rotation.y=0.
+ if fixed.get("wheel",false) and items.has("wheel"):items.wheel.rotation.y=0.
 func update_contact_shadow():
  var p=car.position
  var y=level.ground_at(p.x,p.z)+.037
  if abs(p.x)<4.03 and abs(p.z)<4.99:y=maxf(y,.119)
  contact_shadow.position=Vector3(p.x,y,p.z);contact_shadow.rotation.y=car.rotation.y
- contact_shadow.visible=not level.low and car.position.y>-2.
+ var gap=maxf(0.,car.global_position.y-level.wheel_ground_at(p.x,p.z))
+ var strength=1. if not vehicle.airborne else 1.-smoothstep(.10,.80,gap)
+ if absf(strength-contact_strength)>.015:
+  contact_strength=strength;contact_shadow.material_override.set_shader_parameter("strength",contact_strength)
+ contact_shadow.visible=not level.low and car.position.y>-2. and strength>.01
 func animate_cabin(dt):
  var steer_ang=clampf(steering*5.25,-2.25,2.25)
  steering_visual.rotation=Vector3(-.18,0,steer_ang)
@@ -463,16 +464,68 @@ func animate_cabin(dt):
  rpm_needle.rotation.z=lerpf(rpm_needle.rotation.z,deg_to_rad(135.-270.*clampf(rpm/6000.,0,1)),minf(dt*8.,1.))
  var night=hour<5.30 or hour>19.90
  for l in lamps:l.visible=running and night
- var live=driving and in_cab and not level.low and DisplayServer.get_name()!="headless"
- mirror_surface.visible=live
- if live:
-  mirror_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
-  mirror_timer+=dt
-  if mirror_timer>.09:
-   mirror_timer=0.
-   mirror_cam.global_transform=visual.global_transform*Transform3D(Basis(Vector3.UP,PI),Vector3(0,1.394,2.19))
-   mirror_view.render_target_update_mode=SubViewport.UPDATE_ONCE
- else:mirror_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+func create_vehicle_mirror(side:int):
+ var central=side==0
+ var view=SubViewport.new();view.name="RearviewCenter" if central else ("RearviewLeft" if side<0 else "RearviewRight")
+ view.size=Vector2i(320,120) if central else Vector2i(224,112)
+ view.render_target_update_mode=SubViewport.UPDATE_DISABLED;view.transparent_bg=false
+ view.msaa_3d=Viewport.MSAA_DISABLED
+ add_child(view);view.world_3d=get_world_3d()
+ var camera=Camera3D.new();view.add_child(camera);camera.current=true
+ camera.fov=52. if central else 63.;camera.near=.045;camera.far=170.;camera.cull_mask=7
+ camera.environment=mirror_environment
+ var surface=MeshInstance3D.new();var quad=QuadMesh.new()
+ quad.size=Vector2(.192,.067) if central else Vector2(.146,.075);surface.mesh=quad
+ var material=StandardMaterial3D.new();material.albedo_texture=view.get_texture();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+ material.uv1_scale=Vector3(-1.,1.,1.);material.uv1_offset=Vector3(1.,0.,0.)
+ surface.material_override=material;surface.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;surface.layers=8
+ visual.add_child(surface)
+ surface.position=Vector3(0,1.469,-.352) if central else Vector3(float(side)*1.021,1.147,-.610)
+ # Glass faces the driver's rearward-facing field of view, not the front bumper.
+ surface.visible=false
+ mirror_slots.append({"side":side,"view":view,"cam":camera,"surface":surface,"timer":0.,"active":false,"updates":0})
+func apply_mirror_settings(quality:int,width:int,interval:float):
+ mirror_quality=clampi(quality,0,3);mirror_width=width;mirror_interval=interval
+ for slot in mirror_slots:
+  var centre=int(slot.side)==0
+  var w=width if centre else maxi(112,roundi(width*.70))
+  var target_size=Vector2i(w,maxi(56,roundi(w*(.375 if centre else .51))))
+  if slot.view.size!=target_size:slot.view.size=target_size
+  slot.timer=0.;slot.active=false
+  slot.view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+  slot.surface.visible=false
+func mirror_is_in_view(surface:MeshInstance3D,main:Camera3D)->bool:
+ if main==null or main.is_position_behind(surface.global_position):return false
+ var pt=main.unproject_position(surface.global_position)
+ var bounds=Rect2(Vector2(-55,-55),get_viewport().get_visible_rect().size+Vector2(110,110))
+ return bounds.has_point(pt)
+func update_vehicle_mirrors(dt):
+ if mirror_slots.is_empty():return
+ var live=started and driving and in_cab and not paused and not mapmode and not level.low and mirror_quality>0 and DisplayServer.get_name()!="headless"
+ var main=get_viewport().get_camera_3d()
+ var update_light_env=false
+ for slot in mirror_slots:
+  var side=int(slot.side)
+  var enabled=live and (side==0 or mirror_quality>=2)
+  slot.surface.visible=enabled
+  var visible_now=enabled and mirror_is_in_view(slot.surface,main)
+  if not visible_now:
+   if slot.active:slot.view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+   slot.active=false
+   continue
+  slot.timer+=dt
+  var due=not slot.active or mirror_quality==3 or slot.timer>=mirror_interval
+  if due:
+   slot.timer=0.;slot.active=true
+   var optical=Vector3(0,1.394,2.19) if side==0 else Vector3(float(side)*1.095,1.14,-.534)
+   slot.cam.global_transform=visual.global_transform*Transform3D(Basis(Vector3.UP,PI+float(side)*.20),optical)
+   var next_mode=SubViewport.UPDATE_ALWAYS if mirror_quality==3 else SubViewport.UPDATE_ONCE
+   if slot.view.render_target_update_mode!=next_mode:slot.view.render_target_update_mode=next_mode
+   slot.updates+=1;mirror_update_count+=1;update_light_env=true
+ if update_light_env:
+  mirror_environment.ambient_light_energy=level.env.ambient_light_energy
+  mirror_environment.ambient_light_color=level.env.ambient_light_color
+  mirror_environment.fog_light_color=level.env.fog_light_color
 func place_drive_cam(dt):
  if in_cab:
   var b=Basis(Vector3.UP,cab_look.x)*Basis(Vector3.RIGHT,-.092+cab_look.y)
@@ -485,6 +538,7 @@ func place_drive_cam(dt):
 func recover():
  if held!="":drop()
  running=false;motor.stop();wheel_audio.stop();speed=0;car.velocity=Vector3.ZERO;car.position=Vector3(0,.16,0);car.rotation=Vector3.ZERO;visual.rotation=Vector3.ZERO;visual.position.y=-.035;player.position=Vector3(-2.55,.2,-3.35);player.rotation.y=-2.43;player.velocity=Vector3.ZERO;driving=false;player.collision_mask=3;player.collision_layer=4;eye.make_current()
+ reset_vehicle_motion()
  if health<=0:health=18
  if fuel<=0 and money<14:fuel=.7
  for k in PARTS:
@@ -531,7 +585,7 @@ func load_game():
   if k=="crate":b.visible=job and not loaded;b.collision_layer=8 if b.visible else 0
  if dat.held!="":items[dat.held].visible=true;pick(dat.held)
  if loaded:set_parent(items.crate,visual,Vector3(0,.66,1.52));items.crate.visible=false
- set_hood(hood,true);level.quality(dat.quality);muted=dat.muted;AudioServer.set_bus_mute(0,muted)
+ set_hood(hood,true);muted=dat.muted;AudioServer.set_bus_mute(0,muted) # graphics now belong to their independent config
  if dat.driving:enter_car();in_cab=dat.cab
  level.update_light(hour);return true
 func shutdown(code=0):
@@ -554,6 +608,8 @@ func testboot():
  if "--compat-save-test" in debug_flags:
   var ok=has_save() and load_game() and money==139 and jobs==1 and fixed.engine and missing()=="";print("V01 SAVE COMPAT ", "PASS" if ok else "FAIL", " money=",money," jobs=",jobs)
   await shutdown(0 if ok else 1)
+ elif "--bench-graphics" in debug_flags:await preload("res://scripts/graphics_bench.gd").new().run(self)
+ elif "--capture-aa" in debug_flags:await preload("res://scripts/graphics_capture.gd").new().run(self)
  elif "--capture" in debug_flags:await preload("res://scripts/tester.gd").new().capture(self)
  else:await preload("res://scripts/tester.gd").new().run(self)
 

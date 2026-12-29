@@ -1,5 +1,6 @@
 extends Node3D
 const REAL=preload("res://scripts/realism.gd")
+var roads_model=preload("res://scripts/road_surface.gd").new()
 var realistic=REAL.new()
 var high_renderer=false
 var tree_near_distance=80.
@@ -22,6 +23,12 @@ var reflection_camera:Camera3D
 var reflection_env:Environment
 var reflection_active=false
 var reflection_clock=0.
+var reflection_interval=.25
+var reflection_width=512
+var reflection_distance=82.
+var reflection_quality=2
+var reflection_updates=0
+var graphics_profile:Dictionary={}
 const LAKE_Y=-1.98
 const LAKE_CENTRE=Vector2(92,6)
 func data(n:String):
@@ -94,6 +101,9 @@ func _ready():
    mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k.begins_with("meadow") or k=="reed" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
    mi.visibility_range_end=(49 if high_renderer else 31) if k.begins_with("meadow") else (tree_near_distance if far!=null else (95 if k=="bush" else 160))
    mi.visibility_range_end_margin=12
+   # Fine ground cover is below the water-reflection horizon: main and rear-view cameras
+   # keep it, but the lake camera draws just architecture and tree crowns.
+   if k.begins_with("meadow") or k=="reed":mi.layers=4
    add_child(mi)
    if k.begins_with("meadow"): forests.append(mi)
    if far!=null:
@@ -154,7 +164,8 @@ func _ready():
  if DisplayServer.get_name()!="headless":init_reflection()
 func init_reflection():
  reflection_view=SubViewport.new();reflection_view.name="LakeMirror"
- reflection_view.size=Vector2i(640,360) if high_renderer else Vector2i(512,288)
+ reflection_width=640 if high_renderer else 512
+ reflection_view.size=Vector2i(reflection_width,roundi(reflection_width*9./16.))
  reflection_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
  reflection_view.transparent_bg=false
  add_child(reflection_view)
@@ -177,19 +188,41 @@ func refresh_reflection(main:Camera3D):
  reflection_camera.fov=main.fov;reflection_camera.near=maxf(.035,main.near)
  reflection_camera.keep_aspect=main.keep_aspect
  var size=get_viewport().get_visible_rect().size
- var width=640 if high_renderer else 512
- reflection_view.size=Vector2i(width,maxi(120,roundi(width*size.y/maxf(1.,size.x))))
+ var width=reflection_width
+ var target_size=Vector2i(width,maxi(96,roundi(width*size.y/maxf(1.,size.x))))
+ if reflection_view.size!=target_size:reflection_view.size=target_size
  reflection_env.ambient_light_energy=env.ambient_light_energy
  reflection_env.ambient_light_color=env.ambient_light_color
  reflection_env.fog_light_color=env.fog_light_color
  reflection_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+ reflection_updates+=1
+func lake_in_view(main:Camera3D,margin:float=0.)->bool:
+ # The visible water is an ellipse clipped by the actual terrain. Treating
+ # its 103x91 rectangular backing plane as water needlessly renders corners
+ # buried below ground when the camera looks inland at the pier.
+ var middle=Vector3(LAKE_CENTRE.x,LAKE_Y,LAKE_CENTRE.y)
+ var rx=50.5;var rz=43.5
+ var forward:Vector3=-main.global_basis.z;forward.y=0.;forward=forward.normalized()
+ var ahead=(middle-main.global_position).dot(forward)
+ var forward_support=sqrt(pow(forward.x*rx,2.)+pow(forward.z*rz,2.))
+ if ahead+forward_support<-.15:return false
+ var inside=main.global_position-main.global_basis.z*maxf(main.near+.04,minf(main.far*.5,5.))
+ var pad=minf(margin,2.5)
+ for plane in main.get_frustum():
+  var n:Vector3=plane.normal
+  var radius=sqrt(pow(n.x*(rx+pad),2.)+pow(n.z*(rz+pad),2.))+absf(n.y)*.8
+  var signed_distance=plane.distance_to(middle)
+  if plane.distance_to(inside)>0.:signed_distance=-signed_distance
+  if signed_distance>radius:return false
+ return true
 func _process(delta):
  if reflection_view==null:return
  var main=get_viewport().get_camera_3d()
  var active=false
- if main!=null and not low:
+ if main!=null and not low and reflection_quality>0:
   var cp=main.global_position
-  active=Vector2(cp.x,cp.z).distance_to(LAKE_CENTRE)<82. and cp.y>LAKE_Y+.35
+  var linger=7. if reflection_active else 0.
+  active=Vector2(cp.x,cp.z).distance_to(LAKE_CENTRE)<reflection_distance+linger and cp.y>LAKE_Y+.35 and lake_in_view(main,linger)
  if not active:
   if reflection_active:
    water_material.set_shader_parameter("has_planar",0.0)
@@ -198,7 +231,7 @@ func _process(delta):
   return
  reflection_clock-=delta
  if not reflection_active or reflection_clock<=0.:
-  refresh_reflection(main);reflection_clock=.19 if high_renderer else .26
+  refresh_reflection(main);reflection_clock=reflection_interval
   reflection_active=true
   water_material.set_shader_parameter("has_planar",1.0)
 func update_light(hour:float):
@@ -215,44 +248,72 @@ func update_light(hour:float):
  water_material.set_shader_parameter("daylight",b);water_material.set_shader_parameter("sun_dir",sd);water_material.set_shader_parameter("azimuth",az)
  sky_mat.set_shader_parameter("daylight",b);sky_mat.set_shader_parameter("night_amount",1.-sunon);sky_mat.set_shader_parameter("sun_dir",sd);sky_mat.set_shader_parameter("azimuth",az)
  for l in garage_lamps:l.light_energy=lerpf(1.30,.57,b)
-func quality(on:bool):
- low=on
- if on and reflection_view!=null:
-  reflection_active=false;reflection_view.render_target_update_mode=SubViewport.UPDATE_DISABLED;water_material.set_shader_parameter("has_planar",0.0)
- sun.shadow_enabled=not on
+func apply_graphics(profile:Dictionary):
+ graphics_profile=profile.duplicate(true)
+ _apply_graphics(graphics_profile)
+func _apply_graphics(profile:Dictionary):
+ low=String(profile.get("preset","high"))=="low"
+ var shadow=int(profile.get("shadows",2))
+ var effects=int(profile.get("effects",2))
+ var refl=int(profile.get("reflection",2))
+ var foliage=int(profile.get("foliage",2))
+ reflection_quality=refl
+ reflection_width=([128,320,640,896] if high_renderer else [128,256,512,768])[refl]
+ reflection_interval=([1.,.52,.25,.13] if high_renderer else [1.,.64,.32,.18])[refl]
+ reflection_distance=[0.,69.,82.,114.][refl]
+ if refl==0 and reflection_view!=null:
+  reflection_active=false
+  reflection_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+  water_material.set_shader_parameter("has_planar",0.0)
+ elif reflection_view!=null:reflection_clock=0.
+ sun.shadow_enabled=shadow>0
+ sun.directional_shadow_max_distance=([24.,58.,110.,145.] if high_renderer else [24.,42.,82.,115.])[shadow]
+ sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if shadow<2 else DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+ RenderingServer.directional_shadow_atlas_set_size([1024,2048,4096,8192][shadow],shadow<2)
+ get_viewport().positional_shadow_atlas_size=[0,1024,2048,4096][shadow]
+ for l in garage_lamps:l.shadow_enabled=high_renderer and shadow>=2
  if high_renderer:
-  env.ssao_enabled=not on;env.ssil_enabled=not on;env.ssr_enabled=not on;env.volumetric_fog_enabled=not on
- for f in forests:f.visible=not on
- for t in near_trees:t.visible=not on
+  env.ssao_enabled=effects>=1
+  env.ssil_enabled=effects>=2
+  env.ssr_enabled=effects>=2
+  env.volumetric_fog_enabled=effects>=2
+  env.ssr_max_steps=96 if effects==3 else 48
+  env.volumetric_fog_length=96. if effects==3 else 78.
+  RenderingServer.environment_set_ssao_quality(3 if effects==3 else (1 if effects==1 else 2),effects<3,.5,2,50.,300.)
+  RenderingServer.environment_set_ssil_quality(3 if effects==3 else 2,effects<3,.5,2,50.,300.)
+  RenderingServer.environment_set_ssr_half_size(effects<3)
+  RenderingServer.environment_set_volumetric_fog_volume_size(128 if effects==3 else 64,96 if effects==3 else 64)
+ tree_near_distance=([0.,53.,86.,113.] if high_renderer else [0.,36.,57.,79.])[foliage]
+ tree_mid_distance=([140.,170.,216.,255.] if high_renderer else [117.,145.,174.,213.])[foliage]
+ for f in forests:
+  f.visible=foliage>0
+  f.visibility_range_end=([12.,36.,49.,66.] if high_renderer else [12.,24.,31.,45.])[foliage]
+  f.multimesh.visible_instance_count=-1 if foliage>=2 else maxi(1,roundi(f.multimesh.instance_count*.63))
+ for t in near_trees:
+  t.visible=foliage>0
+  t.visibility_range_end=tree_near_distance
  for t in far_trees:
-  t.visibility_range_begin=0. if on else tree_near_distance
-  t.visibility_range_end=tree_mid_distance*.76 if on else tree_mid_distance
- for t in impostor_trees:t.visibility_range_begin=tree_mid_distance*.76 if on else tree_mid_distance
+  t.visibility_range_begin=tree_near_distance
+  t.visibility_range_end=tree_mid_distance
+ for t in impostor_trees:t.visibility_range_begin=tree_mid_distance
+func quality(on:bool):
+ # v0.1–0.4 test and legacy callers retain the economy toggle semantics;
+ # the full graphics profile is restored when the temporary toggle ends.
+ if on:
+  _apply_graphics({"preset":"low","shadows":0,"effects":0,"reflection":0,"foliage":0})
+ else:
+  if graphics_profile.is_empty():
+   _apply_graphics({"preset":"high","shadows":2,"effects":2,"reflection":2,"foliage":2})
+  else:_apply_graphics(graphics_profile)
 func ground_at(x:float,z:float)->float:
- var g=.9*sin(x*.034+.2)*cos(z*.026)+1.55*sin(z*.028)+.52*cos(x*.068-z*.011)+.41*sin(x*.1+z*.035)
- for a in [[0,0,17,0],[-44,-96,12,-.4],[59,-121,16,1.1],[90,-38,7,-.4]]:
-  var f=smoothstep(0.,1.,(Vector2(x-a[0],z-a[1]).length()-float(a[2]))/12.)
-  g=lerpf(float(a[3]),g,f)
- var el=Vector2((x-92)/43.,(z-6)/37.).length()
- if el<1.17: g=lerpf(-3.9+1.6*el,g,smoothstep(0.,1.,(el-.79)/.38))
- return g
+ return roads_model.height_at(x,z)
 func ground_tile_at(x:float,z:float)->float:
- # Exact same interpolation as the immutable 4m collision terrain.
- var xx=floorf(x*.25)*4.;var zz=floorf(z*.25)*4.
- var u=(x-xx)*.25;var v=(z-zz)*.25
- var a=ground_at(xx,zz);var b=ground_at(xx,zz+4.);var c=ground_at(xx+4.,zz+4.);var d=ground_at(xx+4.,zz)
- return (1.-v)*a+(v-u)*b+u*c if v>=u else (1.-u)*a+v*c+(u-v)*d
+ return roads_model.height_at(x,z)
 func wheel_ground_at(x:float,z:float)->float:
- var y=ground_tile_at(x,z)
+ var y=roads_model.height_at(x,z)
  if abs(x)<4.03 and abs(z)<4.99:y=maxf(y,.108)
  return y
 func road_at(p:Vector3)->float:
- var best=10000.
- var kind="earth"
- for line in routes:
-  for i in range(0,line[0].size(),2):
-   var a=line[0][i];var d=Vector2(p.x-a[0],p.z-a[1]).length_squared()
-   if d<best: best=d;kind=line[2]
- if best>24.:return .62
- return 1. if kind=="asphalt" else .85
-
+ return roads_model.grip_at(p.x,p.z)
+func surface_at(x:float,z:float)->String:
+ return roads_model.surface_at(x,z)

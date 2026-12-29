@@ -4,6 +4,58 @@ const SCANS="res://art/scans/"
 var mats:Dictionary={}
 var ground_material:ShaderMaterial
 var road_hidden:ShaderMaterial
+# Godot Viewport MSAA3D enum (0 off, 1/2/3 = 2/4/8x) and anisotropic
+# filter enum (0 off, 1..4 = 2..16x). The viewport sets the actual sample count.
+var graphics_msaa:int=0
+var graphics_filter:int=2
+var graphics_coverage:bool=false
+var _source_shaders:Dictionary={}
+var _shader_variants:Dictionary={}
+func _variant(src:Shader)->Shader:
+ var code=src.code
+ var is_leaf=src.resource_path=="res://art/v04_leaf_wind.gdshader"
+ var cover=is_leaf and graphics_coverage
+ var anisotropy=graphics_filter>0
+ if cover:
+  code=code.replace("render_mode cull_disabled,","render_mode alpha_to_coverage_and_one, cull_disabled,")
+  code=code.replace("ALPHA_SCISSOR_THRESHOLD=.48;","ALPHA_SCISSOR_THRESHOLD=.48;\n ALPHA_ANTIALIASING_EDGE=.30;\n ALPHA_TEXTURE_COORDINATE=UV*vec2(textureSize(leaf,0));")
+ if not anisotropy:
+  code=code.replace("filter_linear_mipmap_anisotropic","filter_linear_mipmap")
+  code=code.replace("filter_nearest_mipmap_anisotropic","filter_nearest_mipmap")
+ if code==src.code:return src
+ var key=src.resource_path+"|"+str(cover)+"|"+str(anisotropy)
+ if not _shader_variants.has(key):
+  var sh=Shader.new();sh.code=code;_shader_variants[key]=sh
+ return _shader_variants[key]
+func _configure_material(m:Material):
+ if m is BaseMaterial3D:
+  m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC if graphics_filter>0 else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+  if m.transparency==BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+   # Standard cutouts and whole-tree impostors remain depth-writing, never sorted blends.
+   # In Godot 4.8 alpha-to-coverage is supported only by RenderingDevice renderers.
+   m.alpha_antialiasing_mode=BaseMaterial3D.ALPHA_ANTIALIASING_ALPHA_TO_COVERAGE_AND_TO_ONE if graphics_coverage else BaseMaterial3D.ALPHA_ANTIALIASING_OFF
+   m.alpha_antialiasing_edge=maxf(.12,m.alpha_scissor_threshold-.17)
+ elif m is ShaderMaterial and m.shader!=null:
+  if not _source_shaders.has(m):_source_shaders[m]=m.shader
+  var target=_variant(_source_shaders[m])
+  if target!=m.shader:
+   var saved:Dictionary={}
+   for uniform in m.shader.get_shader_uniform_list():
+    var key=uniform["name"]
+    var val=m.get_shader_parameter(key)
+    if val!=null:saved[key]=val
+   m.shader=target
+   for key in saved:m.set_shader_parameter(key,saved[key])
+func set_graphics(msaa:int,filter_level:int):
+ var next_msaa=clampi(msaa,0,3);var next_filter=clampi(filter_level,0,4)
+ var next_coverage=next_msaa>0 and RenderingServer.get_rendering_device()!=null
+ var material_change=next_filter!=graphics_filter or next_coverage!=graphics_coverage
+ graphics_msaa=next_msaa;graphics_filter=next_filter;graphics_coverage=next_coverage
+ # AA sample count itself is a viewport change; 2x→4x does not require
+ # rebuilding foliage shaders that already use alpha-to-coverage.
+ if not material_change:return
+ for m in mats.values():_configure_material(m)
+ if ground_material!=null:_configure_material(ground_material)
 func tex(k:String)->Texture2D:
  for ext in [".jpg",".png",".hdr",".exr"]:
   var p=SCANS+k+ext
@@ -18,7 +70,7 @@ func terrain()->ShaderMaterial:
  m.set_shader_parameter("road_mask",load("res://art/road_material_mask.png"))
  m.set_shader_parameter("landscape_mask",load("res://art/landscape_mask.png"))
  m.set_shader_parameter("forest_a",tex("forest_albedo"));m.set_shader_parameter("forest_n",tex("forest_normal"))
- ground_material=m;return m
+ ground_material=m;_configure_material(m);return m
 func hidden()->ShaderMaterial:
  if road_hidden:return road_hidden
  road_hidden=ShaderMaterial.new();road_hidden.shader=load("res://art/invisible_road.gdshader");return road_hidden
@@ -51,11 +103,11 @@ func improved(old:Material,modelname:String)->Material:
   m=terrain()
  elif isdistrict and k in ["asphalt","gravel","soil"]:m=hidden()
  elif modelname.ends_with("_impostor"):
-  var leaf=old.duplicate() as StandardMaterial3D;leaf.albedo_color=Color(.64,.70,.61,1.);leaf.roughness=.99;leaf.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR;leaf.alpha_scissor_threshold=.43;m=leaf
+  var leaf=old.duplicate() as StandardMaterial3D;leaf.albedo_color=Color(.64,.70,.61,1.);leaf.roughness=.99;leaf.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR;leaf.alpha_scissor_threshold=.43;leaf.shading_mode=BaseMaterial3D.SHADING_MODE_PER_VERTEX;leaf.metallic_specular=.0;m=leaf
  elif k=="fresh_blade":
   var wind=ShaderMaterial.new();wind.shader=load("res://art/v04_grass_wind.gdshader");m=wind
  elif k.ends_with("04") and (k.find("branch")>=0 or k.find("leaf")>=0 or k.find("young")>=0) and old.albedo_texture!=null:
-  var leaf=ShaderMaterial.new();leaf.shader=load("res://art/v04_leaf_wind.gdshader");leaf.set_shader_parameter("leaf",old.albedo_texture);leaf.set_shader_parameter("shade",.82 if modelname.ends_with("_far") else .94);m=leaf
+  var leaf=ShaderMaterial.new();leaf.shader=load("res://art/v04_leaf_wind.gdshader");leaf.set_shader_parameter("leaf",old.albedo_texture);leaf.set_shader_parameter("shade",.82 if modelname.ends_with("_far") else .94);leaf.set_shader_parameter("wind_strength",0.0 if modelname.ends_with("_far") else 1.0);m=leaf
  elif modelname in ["wagon","bonnet"] and k in ["paint","paint2","ivory"]:
   var s=ShaderMaterial.new();s.shader=load("res://art/car_enamel.gdshader")
   var enamel=Color("#355b50") if k=="paint" else (Color("#2b453e") if k=="paint2" else Color("#bdb8a6"))
@@ -98,7 +150,7 @@ func improved(old:Material,modelname:String)->Material:
  elif isdistrict and k=="darkglass":
   var mm=old.duplicate() as StandardMaterial3D;mm.albedo_color=Color("#32403e");mm.roughness=.27;mm.metallic=.22;m=mm
  if m==null:m=old
- mats[id]=m;return m
+ _configure_material(m);mats[id]=m;return m
 func process_node(n:Node,k:String):
  if n is MeshInstance3D and n.mesh!=null:
   var me=n.mesh

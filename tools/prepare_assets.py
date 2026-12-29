@@ -1,27 +1,42 @@
-"""Restore the verified v0.4 ready-made assets from the official release archive.
+"""Restore exact ready-made v0.5 assets from the verified release archive.
 
 Usage: python3 tools/prepare_assets.py --archive /path/to/source.zip
-The package contains original assets and CC0 derivatives. Existing files are
-left untouched; the exact full source ZIP can also be opened independently.
+The package contains original assets and CC0 derivatives. Existing text files
+are preserved. A clean clone is recommended; --refresh-assets explicitly
+replaces differing generated binary resources in an upgrade.
 """
 from pathlib import Path, PurePosixPath
 import argparse
 import hashlib
 import shutil
 import zipfile
+import zlib
 
-EXPECTED = "f2317ab641ab1ff964a55d7dabbc3e985dab41683ff58716c040ab1ff1f126b5"
+EXPECTED = "7426b52c2ef08f8255f3e1e42b598468128696b908cf7f48fb13508d09ee2401"
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--archive", required=True, type=Path, help="Local verified v0.4 Godot source ZIP from GitHub Releases")
+parser.add_argument("--archive", required=True, type=Path, help="Local verified v0.5 Godot source ZIP from GitHub Releases")
+parser.add_argument("--refresh-assets", action="store_true", help="Replace differing prepared binary assets; back up local custom assets first")
 args = parser.parse_args()
 with args.archive.open("rb") as f:
     h = hashlib.sha256()
     for chunk in iter(lambda: f.read(1024 * 1024), b""):
         h.update(chunk)
 if h.hexdigest() != EXPECTED:
-    raise SystemExit("Incorrect archive SHA-256. Download the official v0.4 Godot-source ZIP.")
-restored = 0
+    raise SystemExit("Incorrect archive SHA-256. Download the official v0.5 Godot-source ZIP.")
+
+def matches(target, info):
+    if target.stat().st_size != info.file_size:
+        return False
+    crc = 0
+    with target.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            crc = zlib.crc32(chunk, crc)
+    return (crc & 0xFFFFFFFF) == info.CRC
+
+generated_suffixes = {".glb", ".png", ".jpg", ".jpeg", ".wav", ".ogg", ".ttf", ".hdr", ".import"}
+restored = refreshed = 0
+mismatches = []
 with zipfile.ZipFile(args.archive) as z:
     for info in z.infolist():
         path = PurePosixPath(info.filename)
@@ -29,9 +44,24 @@ with zipfile.ZipFile(args.archive) as z:
             continue
         target = root.joinpath(*path.parts)
         if target.exists():
-            continue
-        target.parent.mkdir(parents=True, exist_ok=True)
-        with z.open(info) as source, target.open("xb") as dest:
-            shutil.copyfileobj(source, dest)
-        restored += 1
-print(f"Restored {restored} missing resources. Open project/project.godot in Godot 4.8.")
+            if matches(target, info):
+                continue
+            if not args.refresh_assets or path.suffix not in generated_suffixes:
+                mismatches.append(str(path))
+                continue
+            temp = target.with_name(target.name + ".carar-v05.tmp")
+            with z.open(info) as source, temp.open("xb") as dest:
+                shutil.copyfileobj(source, dest)
+            temp.replace(target)
+            refreshed += 1
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(info) as source, target.open("xb") as dest:
+                shutil.copyfileobj(source, dest)
+            restored += 1
+print(f"Restored {restored} missing resources; refreshed {refreshed}.")
+if mismatches:
+    print("Existing files differ from v0.5:")
+    print("\n".join(mismatches))
+    raise SystemExit("Use a clean clone, or --refresh-assets for generated binary assets after backing up custom work. Existing source text was not overwritten.")
+print("Open project/project.godot in Godot 4.8.")
