@@ -2,7 +2,7 @@ config_version=5
 [application]
 config/name="My Spring Carar"
 config/description="Береговое, май 1998 года. Собери универсал и отвези первую почту на пристань."
-config/version="0.2"
+config/version="0.4"
 run/main_scene="res://main.tscn"
 [display]
 window/size/viewport_width=1280
@@ -16,6 +16,8 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
 anti_aliasing/quality/msaa_3d=1
+textures/default_filters/anisotropic_filtering_level=4
+lights_and_shadows/directional_shadow/size=4096
 environment/defaults/default_clear_color=Color(0.39,0.57,0.66,1)
 [physics]
 common/physics_ticks_per_second=60

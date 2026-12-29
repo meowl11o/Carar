@@ -23,6 +23,7 @@ var bonnet:Node3D
 var drive_camera:Camera3D
 var cap=Vector2.ZERO
 var cab_look=Vector2.ZERO
+var contact_shadow:MeshInstance3D
 var steering_visual:Node3D
 var speed_needle:Node3D
 var rpm_needle:Node3D
@@ -92,7 +93,10 @@ func _ready():
  level=LV.new();add_child(level)
  car=CharacterBody3D.new();car.name="Ladoga_04";add_child(car);car.floor_snap_length=.44;car.floor_max_angle=deg_to_rad(50);car.collision_layer=2;car.collision_mask=1
  collision(car,bbox(Vector3(1.70,1.38,4.06)),Vector3(0,.685,0))
- visual=Node3D.new();car.add_child(visual);visual.add_child(obj("wagon"))
+ visual=Node3D.new();car.add_child(visual);visual.position.y=-.035;visual.add_child(obj("wagon")) # visual tyre contact correction, collision body/fit positions untouched
+ contact_shadow=MeshInstance3D.new();var sh=PlaneMesh.new();sh.size=Vector2(2.40,4.72);sh.subdivide_width=12;sh.subdivide_depth=24;contact_shadow.mesh=sh;add_child(contact_shadow)
+ var occ=ShaderMaterial.new();occ.shader=load("res://art/v04_contact_shadow.gdshader");occ.set_shader_parameter("ao_tex",load("res://art/scans/contact_ao.png"))
+ contact_shadow.material_override=occ;contact_shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;contact_shadow.layers=2
  visual.add_child(obj("column"))
  steering_visual=obj("steering");visual.add_child(steering_visual);steering_visual.position=Vector3(-.414,1.091,-.327)
  speed_needle=obj("needle");visual.add_child(speed_needle);speed_needle.position=Vector3(-.531,1.127,-.416)
@@ -112,7 +116,7 @@ func _ready():
  player=CharacterBody3D.new();player.name="OnFoot";add_child(player);player.collision_layer=4;player.collision_mask=1|2
  var capsule=CapsuleShape3D.new();capsule.radius=.29;capsule.height=1.63;collision(player,capsule,Vector3(0,.82,0));player.floor_snap_length=.32
  pivot=Node3D.new();player.add_child(pivot);pivot.position.y=1.52
- eye=Camera3D.new();pivot.add_child(eye);eye.near=.035;eye.fov=76
+ eye=Camera3D.new();pivot.add_child(eye);eye.near=.035;eye.fov=68
  hand=Node3D.new();eye.add_child(hand);hand.position=Vector3(.34,-.31,-.80)
  tool_visual=obj("spanner");eye.add_child(tool_visual);tool_visual.position=Vector3(.34,-.32,-.53);tool_visual.rotation=Vector3(-.48,.20,.21);tool_visual.visible=false
  for k in PARTS:create_item(k)
@@ -147,7 +151,7 @@ func set_parent(body:Node3D,par:Node3D,p:Vector3):
  body.transform=Transform3D(Basis.IDENTITY,p)
 func reset_state():
  cab_look=Vector2.ZERO;held="";tool=false;hood=true;driving=false;running=false;in_cab=false;speed=0.;car.velocity=Vector3.ZERO;steering=0.;tyre_angle=0.;hour=8.15;oil=0.;fuel=0.;coolant=0.;health=98.;money=68;jobs=0;job=false;loaded=false;contents={"oil":1,"cool":1,"fuel":1}
- car.position=Vector3(0,.16,0);car.rotation=Vector3.ZERO;visual.rotation=Vector3.ZERO
+ car.position=Vector3(0,.16,0);car.rotation=Vector3.ZERO;visual.rotation=Vector3.ZERO;visual.position.y=-.035
  player.position=Vector3(-2.58,.18,-3.39);player.rotation.y=-2.43;pivot.rotation.x=-.14;player.velocity=Vector3.ZERO
  for k in PARTS:
   var b=items[k];b.freeze=true;b.visible=k!="crate";b.collision_layer=8 if k!="crate" else 0
@@ -169,11 +173,12 @@ func menu_camera():
  cam.position=Vector3(8.9+sin(a)*.95,3.28+sin(a*.4)*.20,-13.7+cos(a)*.37)
  cam.look_at(Vector3(-.65,1.16,-.1))
 func _process(dt):
- if not started:menu_t+=dt;menu_camera();return
+ if not started:menu_t+=dt;menu_camera();update_contact_shadow();return
  if paused:return
  if mapmode:ui.map.queue_redraw();return
  if not driving:update_focus()
  tool_visual.visible=tool and not driving and held==""
+ update_contact_shadow()
  ui.tick(dt)
 func _unhandled_input(e):
  if not started:return
@@ -421,9 +426,18 @@ func update_drive(dt,gas,turn,brake):
    if abs(before)>4. and impact_t<=0:
     health=maxf(0,health-abs(before)*1.8);impact_t=1.;sound("thud");ui.say("Удар! Состояние %d%%"%int(health))
    speed=move_toward(speed,0,abs(speed)*.75+.3);break
- var front=car.to_global(Vector3(0,0,-1.35));var rear=car.to_global(Vector3(0,0,1.35))
- var tilt=atan2(level.ground_at(front.x,front.z)-level.ground_at(rear.x,rear.z),2.7)
- visual.rotation.x=lerpf(visual.rotation.x,tilt,minf(1.,dt*5.));visual.rotation.z=lerpf(visual.rotation.z,-steering*speed*.012,minf(1.,dt*4.))
+ # Visual four-contact suspension fitting. The CharacterBody collision,
+ # speed, steering and all physics/inventory rules remain unchanged.
+ var fl=car.to_global(Vector3(-.88,0,-1.34));var fr=car.to_global(Vector3(.88,0,-1.34))
+ var rl=car.to_global(Vector3(-.88,0,1.36));var rr=car.to_global(Vector3(.88,0,1.36))
+ var hfl=level.wheel_ground_at(fl.x,fl.z);var hfr=level.wheel_ground_at(fr.x,fr.z)
+ var hrl=level.wheel_ground_at(rl.x,rl.z);var hrr=level.wheel_ground_at(rr.x,rr.z)
+ var tilt=atan2((hfl+hfr-hrl-hrr)*.5,2.70)
+ var cross_tilt=atan2((hfr+hrr-hfl-hrl)*.5,1.76)
+ var target_y=-.035
+ if car.is_on_floor():target_y=clampf((hfl+hfr+hrl+hrr)*.25-car.global_position.y-.035,-.20,.025)
+ visual.position.y=lerpf(visual.position.y,target_y,minf(1.,dt*7.))
+ visual.rotation.x=lerpf(visual.rotation.x,tilt,minf(1.,dt*5.));visual.rotation.z=lerpf(visual.rotation.z,cross_tilt-steering*speed*.012,minf(1.,dt*4.))
  tyre_angle-=speed/.355*dt
  for w in wheels:w.rotation.x=tyre_angle
  if fixed.wheel:items.wheel.rotation.x=tyre_angle
@@ -435,13 +449,19 @@ func update_drive(dt,gas,turn,brake):
  elif abs(speed)<=2 and wheel_audio.playing:wheel_audio.stop()
  wheel_audio.pitch_scale=clampf(.73+abs(speed)*.047,.72,2)
  if car.position.y<-2.35 or abs(car.position.x)>192 or car.position.z>96 or car.position.z<-196:recover();ui.say("Эвакуатор вернул машину в гараж.")
+func update_contact_shadow():
+ var p=car.position
+ var y=level.ground_at(p.x,p.z)+.037
+ if abs(p.x)<4.03 and abs(p.z)<4.99:y=maxf(y,.119)
+ contact_shadow.position=Vector3(p.x,y,p.z);contact_shadow.rotation.y=car.rotation.y
+ contact_shadow.visible=not level.low and car.position.y>-2.
 func animate_cabin(dt):
  var steer_ang=clampf(steering*5.25,-2.25,2.25)
  steering_visual.rotation=Vector3(-.18,0,steer_ang)
  speed_needle.rotation.z=lerpf(speed_needle.rotation.z,deg_to_rad(135.-270.*clampf(abs(speed)*3.6/120.,0,1)),minf(dt*8.,1.))
  var rpm=0. if not running else (850.+abs(speed)*135.+(700. if Input.is_physical_key_pressed(KEY_W) else 0.))
  rpm_needle.rotation.z=lerpf(rpm_needle.rotation.z,deg_to_rad(135.-270.*clampf(rpm/6000.,0,1)),minf(dt*8.,1.))
- var night=hour<6.45 or hour>18.3
+ var night=hour<5.30 or hour>19.90
  for l in lamps:l.visible=running and night
  var live=driving and in_cab and not level.low and DisplayServer.get_name()!="headless"
  mirror_surface.visible=live
@@ -456,7 +476,7 @@ func animate_cabin(dt):
 func place_drive_cam(dt):
  if in_cab:
   var b=Basis(Vector3.UP,cab_look.x)*Basis(Vector3.RIGHT,-.092+cab_look.y)
-  drive_camera.global_transform=visual.global_transform*Transform3D(b,Vector3(-.405,1.36,.073));drive_camera.fov=76.
+  drive_camera.global_transform=visual.global_transform*Transform3D(b,Vector3(-.405,1.36,.073));drive_camera.fov=69.
  else:
   var at=car.to_global(Vector3(0,1.1,-.4));var dest=car.to_global(Vector3(0,2.65,5.75));dest.y=maxf(dest.y,level.ground_at(dest.x,dest.z)+1.)
   var hit=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,dest,1))
@@ -464,7 +484,7 @@ func place_drive_cam(dt):
   drive_camera.position=drive_camera.position.lerp(dest,minf(1.,dt*7.5));drive_camera.look_at(at);drive_camera.fov=68
 func recover():
  if held!="":drop()
- running=false;motor.stop();wheel_audio.stop();speed=0;car.velocity=Vector3.ZERO;car.position=Vector3(0,.16,0);car.rotation=Vector3.ZERO;visual.rotation=Vector3.ZERO;player.position=Vector3(-2.55,.2,-3.35);player.rotation.y=-2.43;player.velocity=Vector3.ZERO;driving=false;player.collision_mask=3;player.collision_layer=4;eye.make_current()
+ running=false;motor.stop();wheel_audio.stop();speed=0;car.velocity=Vector3.ZERO;car.position=Vector3(0,.16,0);car.rotation=Vector3.ZERO;visual.rotation=Vector3.ZERO;visual.position.y=-.035;player.position=Vector3(-2.55,.2,-3.35);player.rotation.y=-2.43;player.velocity=Vector3.ZERO;driving=false;player.collision_mask=3;player.collision_layer=4;eye.make_current()
  if health<=0:health=18
  if fuel<=0 and money<14:fuel=.7
  for k in PARTS:

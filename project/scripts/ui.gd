@@ -46,13 +46,13 @@ func anchored(c,a:Vector2,off:Vector2):
 func setup(g):
  game=g;root=Control.new();add_child(root);root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);root.mouse_filter=Control.MOUSE_FILTER_IGNORE
  hud=Control.new();root.add_child(hud);hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
- var p=panel(hud,Vector2(24,22),Vector2(382,77),Color(.045,.1,.095,.85),4)
+ var p=panel(hud,Vector2(24,22),Vector2(382,77),Color(.04,.071,.066,.78),4)
  panel(p,Vector2.ZERO,Vector2(4,77),GOLD,0)
  top=txt(p,"",Vector2(16,6),Vector2(354,27),18,GOLD,true)
  status=txt(p,"",Vector2(16,33),Vector2(354,34),15,MILK)
  objective=txt(hud,"",Vector2(25,106),Vector2(570,38),17,MILK,true)
  objective.add_theme_constant_override("outline_size",4);objective.add_theme_color_override("font_outline_color",Color("#28362f"))
- var plate=panel(hud,Vector2.ZERO,Vector2(736,44),Color(.04,.087,.08,.82))
+ var plate=panel(hud,Vector2.ZERO,Vector2(736,44),Color(.040,.075,.069,.78))
  anchored(plate,Vector2(.5,1),Vector2(-368,-98));interaction_plate=plate
  interact=txt(plate,"",Vector2(12,1),Vector2(712,42),18,MILK,true);interact.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  footer=txt(hud,"",Vector2.ZERO,Vector2(1050,38),15,Color("#eee9d9"));anchored(footer,Vector2(.5,1),Vector2(-525,-45));footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -72,12 +72,12 @@ func setup(g):
 func showmenu(initial):
  for c in cover.get_children():c.queue_free()
  cover.visible=true;hud.visible=false;mapwin.visible=false
- page=panel(cover,Vector2(0,0),Vector2(492,720),Color(.035,.082,.078,.91),0)
+ page=panel(cover,Vector2(0,0),Vector2(492,720),Color(.032,.065,.060,.91),0)
  page.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE);page.offset_right=492
  panel(page,Vector2(36,47),Vector2(52,5),GOLD,0)
  txt(page,"БЕРЕГОВОЕ   /   МАЙ 1998",Vector2(36,54),Vector2(440,50),20,GOLD,true)
  txt(page,"MY SPRING\nCARAR",Vector2(30,111),Vector2(453,146),67,MILK,true)
- txt(page,"ПОДОРОЖНАЯ  •  ВЫПУСК 02",Vector2(39,263),Vector2(425,26),16,MINT,true)
+ txt(page,"ПОДОРОЖНАЯ  •  ВЫПУСК 04",Vector2(39,263),Vector2(425,26),16,MINT,true)
  var blurb=txt(page,"За воротами пахнет сырой землёй.\nВ гараже ждёт недособранный универсал.\nДо пристани всего один хороший запуск.",Vector2(39,309),Vector2(430,89),17,MILK)
  if not initial:blurb.text="Смена приостановлена.\nМир и автомобиль ждут тебя."
  var y=426
@@ -93,7 +93,7 @@ func showmenu(initial):
  btn(page,"Графика: "+("экономная" if game.level.low else "детальная"),Vector2(38,yy),Vector2(253,39),func():game.level.quality(not game.level.low);showmenu(initial))
  btn(page,"Звук: "+("выкл" if game.muted else "вкл"),Vector2(302,yy),Vector2(148,39),func():game.toggle_mute();showmenu(initial))
  btn(page,"Выход",Vector2(38,yy+48),Vector2(412,37),func():game.quit_game())
- txt(page,"БЕРЕГОВОЙ АВТОКЛУБ     •     0.2",Vector2(38,665),Vector2(415,27),13,MINT,true)
+ txt(page,"БЕРЕГОВОЙ АВТОКЛУБ     •     0.4",Vector2(38,665),Vector2(415,27),13,MINT,true)
 func confirm_new():
  for c in page.get_children():c.queue_free()
  txt(page,"НАЧАТЬ СНАЧАЛА?",Vector2(38,142),Vector2(420,85),32,GOLD,true)

@@ -39,7 +39,19 @@ func look(g,p:Vector3,target:Vector3):
 func run(g):
  await frames(g,5)
  check(g.ui.cover.visible and not g.started,"main menu is visible")
+ check(g.level.realistic.ground_material!=null and g.level.realistic.panorama()!=null,"photographic PBR terrain and licensed HDR sky loaded")
+ check(g.level.water_material!=null and g.level.water_material.get_shader_parameter("panorama")!=null,"reflective lake material uses real environment")
+ var ecology=g.level.data("instances")
+ var tree_count=ecology.birchA.size()+ecology.birchB.size()+ecology.pineA.size()+ecology.spruceA.size()+ecology.apple.size()
+ check(tree_count>=3800 and ecology.meadow.size()+ecology.meadowB.size()>12000,"diverse woodland and dense meadow data imported")
+ check(g.level.realistic.ground_material.get_shader_parameter("landscape_mask")!=null,"canopy and spring moisture terrain atlas imported")
+ check(g.level.water_node.layers==2 and g.level.water_material.shader!=null,"lake is excluded from its own mirror camera")
+ check(g.contact_shadow.material_override is ShaderMaterial and g.contact_shadow.mesh.subdivide_width>0,"contact shadow conforms to physical ground")
+ var spring_day=g.level.sun.light_energy;g.level.update_light(17.0);check(g.level.sun.light_energy>spring_day*.85,"May still has full afternoon light");g.level.update_light(8.15)
+ check(g.contact_shadow!=null and g.contact_shadow.mesh!=null,"contact occlusion plane follows original chassis")
+ var before_day=g.level.sun.light_energy;g.level.update_light(1.0);check(g.level.sun.light_energy<before_day*.4,"day/night lighting remains dynamic");g.level.update_light(8.15)
  check(g.level.near_trees.size()>0 and g.level.far_trees.size()==g.level.near_trees.size(),"near/far tree instance LOD pairs")
+ check(g.level.impostor_trees.size()==g.level.far_trees.size() and g.level.impostor_trees[0].multimesh.mesh.get_surface_count()==1,"third distant LOD uses compact baked tree silhouettes")
  g.level.quality(true);check(not g.level.sun.shadow_enabled and not g.level.near_trees[0].visible and g.level.far_trees[0].visibility_range_begin==0.,"economy replaces nearby foliage and disables shadows")
  g.level.quality(false);check(g.level.sun.shadow_enabled and g.level.near_trees[0].visible,"normal quality restores near models and shadows")
  var button=find_button(g.ui.page,"НАЧАТЬ СМЕНУ")
@@ -79,6 +91,17 @@ func run(g):
  for i in 70:g.update_drive(1./60.,1.,.6,false)
  check(abs(g.car.rotation.y-rr)>.03,"steering changes heading")
  route_test(g)
+ var wheel_bottom=g.visual.to_global(Vector3(-.88,.396,1.36))
+ check(abs(wheel_bottom.y-.355-g.level.wheel_ground_at(wheel_bottom.x,wheel_bottom.z))<.14,"visual tyre suspension follows the unchanged road collider")
+ if g.level.reflection_view!=null:
+  g.in_cab=true;g.place_drive_cam(1.0);await frames(g,5);await RenderingServer.frame_post_draw
+  check(g.level.reflection_active and g.level.reflection_camera.cull_mask==1,"actual lake mirror camera enabled near pier")
+  var main=get_viewport_camera(g)
+  check(main!=null and abs(main.global_position.y+g.level.reflection_camera.global_position.y-2.*g.level.LAKE_Y)<.25,"mirror camera reflected over the lake plane")
+  g.level.quality(true);check(not g.level.reflection_active and g.level.water_material.get_shader_parameter("has_planar")==0.,"economy disables extra lake render")
+  g.level.quality(false)
+ else:
+  check(DisplayServer.get_name()=="headless","headless run skips graphical mirror workload")
  # Exercise an actual handoff/purchase at each destination using player positions to skip the long drive.
  g.speed=0.;g.car.position=Vector3(-44,.16,-97.8);g.exit_car()
  var initial=g.money;g.do_action("gas");check(g.money==initial-14 and g.fuel>8.,"service-station exchange")
@@ -112,6 +135,7 @@ func route_test(g):
  for n in 100:g.update_drive(1./60.,0.,0.,true)
  print("ROUTE actual=",g.car.position," metres=",travel," targets=",j,"/",way.size()," health=",g.health)
  check(j==way.size() and travel>85. and g.health>88.,"uninterrupted drive from garage to pier via road")
+func get_viewport_camera(g):return g.get_viewport().get_camera_3d()
 func find_button(parent,txt):
  for c in parent.get_children():
   if c is Button and c.text==txt:return c
@@ -123,18 +147,44 @@ func screenshot(g,path):
 func capture(g):
  var dir=OS.get_environment("CARAR_SHOTS")
  if dir=="":dir="user://"
- await frames(g,5);await screenshot(g,dir.path_join("01-title.jpg"))
+ await frames(g,5)
+ if "--capture-shore-only" in g.debug_flags:
+  g.start_session(false);build(g);g.set_hood(false,true);g.car.position=Vector3(87.8,g.level.ground_at(87.8,-40.2)+.012,-40.2);g.car.rotation.y=-.64
+  g.enter_car();g.ignition();g.in_cab=false
+  for i in 45:g.update_drive(1./60.,0.,0.,true)
+  g.hour=16.95;g.level.update_light(g.hour)
+  g.ui.root.visible=false;g.cam.make_current();g.cam.fov=58;g.cam.position=Vector3(82.1,3.2,-44.3);g.cam.look_at(Vector3(94,-.10,-31))
+  await frames(g,3);await screenshot(g,dir.path_join("05-shore.jpg"))
+  if g.level.reflection_view!=null and OS.get_environment("CARAR_MIRROR_DEBUG")!="":
+   var im=g.level.reflection_view.get_texture().get_image();print("REFLECTION FRAME ",im.get_size()," active=",g.level.reflection_active," save=",im.save_jpg(OS.get_environment("CARAR_MIRROR_DEBUG"),.90))
+  print("CAPTURE SHORE OK");await g.shutdown();return
+ var brief="--capture-brief" in g.debug_flags
+ var compact="--capture-compact" in g.debug_flags
+ if not brief and not compact:await screenshot(g,dir.path_join("01-title.jpg"))
  g.start_session(false);await frames(g,4)
- look(g,Vector3(-2.17,.17,-2.61),Vector3(-.2,.95,-.47));await frames(g,3);await screenshot(g,dir.path_join("02-garage.jpg"))
+ look(g,Vector3(-2.17,.17,-2.61),Vector3(-.2,.95,-.47));await frames(g,3)
+ if not brief:await screenshot(g,dir.path_join("02-garage.jpg"))
  build(g);g.do_action("board");g.pick("crate");g.do_action("stow")
- g.set_hood(false,true);g.car.position=Vector3(.1,.13,-10.0);g.car.rotation.y=-.23
+ g.set_hood(false,true);g.car.position=Vector3(.1,.010,-10.0);g.car.rotation.y=-.23
  g.ui.root.visible=false;g.cam.make_current();g.cam.position=Vector3(-4.4,1.48,-14.48);g.cam.look_at(Vector3(-.08,1.02,-9.6));g.cam.fov=50;await screenshot(g,dir.path_join("03-universal.jpg"))
  g.ui.root.visible=true;g.car.position=Vector3(23,g.level.ground_at(23,-141.4)+.09,-141.4);g.car.rotation.y=-1.87;g.enter_car();g.ignition();g.in_cab=true;g.place_drive_cam(1);g.ui.timer=0.;g.ui.toast.text="";await frames(g,4);await screenshot(g,dir.path_join("04-cockpit.jpg"))
- g.car.position=Vector3(87.8,g.level.ground_at(87.8,-40.2)+.055,-40.2);g.car.rotation.y=-.64;g.in_cab=false;g.place_drive_cam(1.);g.hour=16.95;g.level.update_light(g.hour)
- g.ui.root.visible=false;g.cam.make_current();g.cam.fov=58;g.cam.position=Vector3(82.1,3.2,-44.3);g.cam.look_at(Vector3(94,-.10,-31));await screenshot(g,dir.path_join("05-shore.jpg"))
- g.car.position=Vector3(.15,.16,-10.0);g.car.rotation.y=0.;g.car.velocity=Vector3.ZERO;g.visual.rotation=Vector3.ZERO;g.hour=8.15;g.level.update_light(g.hour)
+ g.car.position=Vector3(87.8,g.level.ground_at(87.8,-40.2)+.012,-40.2);g.car.rotation.y=-.64;g.in_cab=false;g.place_drive_cam(1.);g.hour=16.95;g.level.update_light(g.hour)
+ g.ui.root.visible=false;g.cam.make_current();g.cam.fov=58;g.cam.position=Vector3(82.1,3.2,-44.3);g.cam.look_at(Vector3(94,-.10,-31));await frames(g,3);await screenshot(g,dir.path_join("05-shore.jpg"))
+ if g.level.reflection_view!=null and OS.get_environment("CARAR_MIRROR_DEBUG")!="":
+  var im=g.level.reflection_view.get_texture().get_image();print("REFLECTION FRAME ",im.get_size()," active=",g.level.reflection_active," save=",im.save_jpg(OS.get_environment("CARAR_MIRROR_DEBUG"),.90))
+ if brief:
+  print("CAPTURE FORWARD+ OK");await g.shutdown();return
+ g.car.position=Vector3(.15,.010,-10.0);g.car.rotation.y=0.;g.car.velocity=Vector3.ZERO;g.visual.rotation=Vector3.ZERO;g.hour=8.15;g.level.update_light(g.hour)
  g.speed=0.;g.set_hood(false,true);g.cam.make_current();g.cam.fov=83
  g.cam.global_transform=g.visual.global_transform*Transform3D(Basis(Vector3.UP,.44)*Basis(Vector3.RIGHT,-.43),Vector3(.36,1.305,.084))
- await frames(g,3);await screenshot(g,dir.path_join("06-interior.jpg"))
+ if not compact:await frames(g,3);await screenshot(g,dir.path_join("06-interior.jpg"))
+ # A separate, ordinary gameplay camera view along the settlement road.
+ g.speed=0.;g.car.position=Vector3(34,g.level.ground_at(34,-141.8)+.012,-141.8);g.car.rotation.y=-1.60
+ g.car.velocity=Vector3.ZERO;g.visual.rotation=Vector3.ZERO
+ for i in 45:g.update_drive(1./60.,0.,0.,true)
+ g.hour=9.8;g.level.update_light(g.hour);g.in_cab=true;g.place_drive_cam(1.);g.ui.root.visible=false
+ g.cam.make_current();g.cam.fov=52;g.cam.position=Vector3(40.9,g.level.ground_at(40.9,-136.0)+1.62,-136.0);g.cam.look_at(Vector3(35.6,1.10,-144.7));await frames(g,3);await screenshot(g,dir.path_join("07-country-house.jpg"))
+ if not compact:
+  g.exit_car();g.ui.root.visible=true;g.eye.make_current();look(g,Vector3(31,g.level.ground_at(31,-135.7)+.08,-135.7),Vector3(40,.78,-149.0));await frames(g,3);await screenshot(g,dir.path_join("08-country-walk.jpg"))
  print("CAPTURE OK");await g.shutdown()
 

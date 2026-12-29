@@ -1,0 +1,77 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS main menu is visible
+PASS photographic PBR terrain and licensed HDR sky loaded
+PASS reflective lake material uses real environment
+PASS diverse woodland and dense meadow data imported
+PASS canopy and spring moisture terrain atlas imported
+PASS lake is excluded from its own mirror camera
+PASS contact shadow conforms to physical ground
+PASS May still has full afternoon light
+PASS contact occlusion plane follows original chassis
+PASS day/night lighting remains dynamic
+PASS near/far tree instance LOD pairs
+PASS third distant LOD uses compact baked tree silhouettes
+PASS economy replaces nearby foliage and disables shadows
+PASS normal quality restores near models and shadows
+PASS start button connected
+PASS first-person entry
+PASS WASD physically moves player
+LOOK_TARGET take:engine
+PASS crosshair targets workbench engine
+PASS E interaction takes physical engine
+PASS incomplete car refuses ignition
+PASS radiator requires engine
+PASS reachable pickup engine
+PASS aimed socket engine
+PASS reachable fastener engine0
+PASS reachable fastener engine1
+PASS reachable fastener engine2
+PASS tightened under cursor engine
+PASS reachable pickup radiator
+PASS aimed socket radiator
+PASS reachable fastener radiator0
+PASS reachable fastener radiator1
+PASS tightened under cursor radiator
+PASS reachable pickup battery
+PASS aimed socket battery
+PASS reachable fastener battery0
+PASS reachable fastener battery1
+PASS tightened under cursor battery
+PASS reachable pickup wheel
+PASS aimed socket wheel
+PASS reachable fastener wheel0
+PASS reachable fastener wheel1
+PASS reachable fastener wheel2
+PASS reachable fastener wheel3
+PASS tightened under cursor wheel
+PASS reachable can oil
+PASS accessible filler oil
+PASS reachable can cool
+PASS accessible filler cool
+PASS reachable can fuel
+PASS accessible filler fuel
+PASS car ready after all mechanical dependencies
+PASS job and physical trunk cargo
+PASS ignition after building
+PASS separate dashboard graphics exist
+PASS steering rim follows front steering state
+PASS physical speedometer needle follows vehicle speed
+PASS cabin mouse-look rotates driving camera
+PASS garage exit under engine power
+PASS fuel consumed
+PASS handbrake stops car
+PASS steering changes heading
+ROUTE actual=(88.66045, -0.394058, -40.2487) metres=108.875051202485 targets=19/19 health=97.9506085934058
+PASS uninterrupted drive from garage to pier via road
+PASS visual tyre suspension follows the unchanged road collider
+PASS headless run skips graphical mirror workload
+PASS service-station exchange
+PASS unload parcel
+PASS paid complete delivery
+PASS save complete
+PASS load valid slot
+PASS economy, vehicle and job persist
+PASS interactive journal
+PASS stranded-car recovery
+RESULT failures=0

@@ -1,27 +1,37 @@
-"""Regenerate the original My Spring Carar assets from tracked source on Linux.
-Requires Python 3, numpy, scipy, Pillow, DejaVu fonts. No network downloads.
-Release source archive already contains finished assets; this step is only
-needed for a source-only Git checkout."""
-from pathlib import Path
-import shutil
-import subprocess
-import sys
+"""Restore the verified v0.4 ready-made assets from the official release archive.
 
+Usage: python3 tools/prepare_assets.py --archive /path/to/source.zip
+The package contains original assets and CC0 derivatives. Existing files are
+left untouched; the exact full source ZIP can also be opened independently.
+"""
+from pathlib import Path, PurePosixPath
+import argparse
+import hashlib
+import shutil
+import zipfile
+
+EXPECTED = "f2317ab641ab1ff964a55d7dabbc3e985dab41683ff58716c040ab1ff1f126b5"
 root = Path(__file__).resolve().parents[1]
-art = root / "project" / "art"
-art.mkdir(parents=True, exist_ok=True)
-fonts = Path("/usr/share/fonts/truetype/dejavu")
-for src, dst in [("DejaVuSans.ttf", "body.ttf"), ("DejaVuSans-Bold.ttf", "display.ttf")]:
-    f = fonts / src
-    if not f.exists():
-        raise SystemExit("Install fonts-dejavu-core before generating assets.")
-    shutil.copyfile(f, art / dst)
-shutil.copyfile(root / "licenses" / "DejaVu.txt", art / "FONT-LICENSE.txt")
-# Preserve exact layout/instance data tracked from the verified release.
-layout = {p: p.read_bytes() for p in (art / name for name in
-          ("colliders.json", "routes.json", "instances.json")) if p.exists()}
-for script in ("world.py", "car.py", "sfx.py", "car_v2.py", "district_v2.py", "foliage_v2.py"):
-    subprocess.run([sys.executable, str(root / "tools" / script)], cwd=root, check=True)
-for path, data in layout.items():
-    path.write_bytes(data)
-print("Assets available. Import project/project.godot in Godot 4.8.")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--archive", required=True, type=Path, help="Local verified v0.4 Godot source ZIP from GitHub Releases")
+args = parser.parse_args()
+with args.archive.open("rb") as f:
+    h = hashlib.sha256()
+    for chunk in iter(lambda: f.read(1024 * 1024), b""):
+        h.update(chunk)
+if h.hexdigest() != EXPECTED:
+    raise SystemExit("Incorrect archive SHA-256. Download the official v0.4 Godot-source ZIP.")
+restored = 0
+with zipfile.ZipFile(args.archive) as z:
+    for info in z.infolist():
+        path = PurePosixPath(info.filename)
+        if info.is_dir() or path.is_absolute() or ".." in path.parts or path.parts[:2] != ("project", "art"):
+            continue
+        target = root.joinpath(*path.parts)
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with z.open(info) as source, target.open("xb") as dest:
+            shutil.copyfileobj(source, dest)
+        restored += 1
+print(f"Restored {restored} missing resources. Open project/project.godot in Godot 4.8.")

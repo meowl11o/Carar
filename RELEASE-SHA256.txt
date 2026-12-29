@@ -1,4 +1,4 @@
-596a4bd8704e62f55eb04797b6875ca726c7bd3a5b587b322a2c456f0c037370  My-Spring-Carar-v0.2-windows-x64.zip
-8d7e4473db04d7a8638ea557de9e059e40bb593ee0c6a99f16b3df34b86ace51  My-Spring-Carar-v0.2-linux-x64.zip
-e09324d2c7d11e86e4d5db39618649101b4e4442c83edd31ec8baa4f3edc5726  My-Spring-Carar-v0.2-Godot-source.zip
-a802e7246b598ee5770cf0fab484f6b9bf90de10acdcc1ebe5f382f6eeab156f  My-Spring-Carar-v0.2-screenshots.zip
+f2317ab641ab1ff964a55d7dabbc3e985dab41683ff58716c040ab1ff1f126b5  My-Spring-Carar-v0.4-Godot-source.zip
+7aaf335d7a6963e03444454904c1791bef24d8771a9dd41bb948a1c18a32d2f0  My-Spring-Carar-v0.4-linux-x64.zip
+ab5c1ef66f516cdd67817549064883a586f1e21af8aa8a369a3543066fcb3e09  My-Spring-Carar-v0.4-screenshots.zip
+aefe1758f0aade66b73d1a799763e7baa216e0b988d6a59d612e85b26f040f16  My-Spring-Carar-v0.4-windows-x64.zip

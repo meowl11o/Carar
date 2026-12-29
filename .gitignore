@@ -4,3 +4,13 @@ __pycache__/
 *.pyc
 *.tmp
 .DS_Store
+
+# Generated assets; restore from the v0.4 Godot source ZIP.
+project/art/*.glb
+project/art/*.png
+project/art/*.jpg
+project/art/*.wav
+project/art/*.ttf
+project/art/*.ogg
+project/art/*.import
+project/art/scans/
