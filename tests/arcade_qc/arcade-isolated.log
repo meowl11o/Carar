@@ -1,0 +1,17 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS original career button
+PASS career save
+PASS arcade button in actual UI
+PASS instant drive-ready
+PASS no fuel requirement with complete car
+PASS save/load hard guards
+PASS actually drive fuel-free
+PASS damage and detached debris
+PASS R repairs every component
+PASS R motion reset and brief brake lock
+PASS R preserves driver and ignition
+PASS career save byte-identical across arcade
+PASS career Continue available
+PASS actual saved career restored
+ARCADE_ISOLATED_RESULT 0

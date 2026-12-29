@@ -1,5 +1,10 @@
 extends Node3D
 const REAL=preload("res://scripts/realism.gd")
+const TREE_COLLISIONS=preload("res://scripts/tree_collision.gd")
+var tree_collisions
+var snow_surface=preload("res://scripts/snow_surface.gd").new()
+var snow_tracks=preload("res://scripts/snow_tracks.gd").new()
+var snow_depth=preload("res://scripts/snow_depth.gd").new()
 var roads_model=preload("res://scripts/road_surface.gd").new()
 var realistic=REAL.new()
 var high_renderer=false
@@ -52,7 +57,13 @@ func _ready():
  var terrain=model("ground")
  add_child(terrain)
  firstmesh(terrain).create_trimesh_collision()
+ snow_tracks.bind(realistic.ground_material)
+ snow_depth.setup(self,realistic.ground_material)
  firstmesh(terrain).layers=2 # hide underwater ground from the reflection-only camera
+ # Gentle terrain only receives shadows. Removing self-casting suppresses
+ # repeated shadow acne lines at the low spring sun; trees and houses still
+ # cast genuine directional shadows across the snow and road.
+ firstmesh(terrain).cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
  var district=model("district")
  add_child(district)
  var stat=StaticBody3D.new()
@@ -67,6 +78,7 @@ func _ready():
   shape.rotation.y=q[6]
   stat.add_child(shape)
  var inst=data("instances")
+ tree_collisions=TREE_COLLISIONS.new();tree_collisions.name="WorldTreeTrunks";add_child(tree_collisions);tree_collisions.rebuild(inst)
  for k in inst:
   var tree=model(k)
   var mesh=firstmesh(tree).mesh
@@ -79,9 +91,6 @@ func _ready():
   # Spatial buckets let Godot frustum-cull stands rather than drawing the full district.
   var chunks={}
   for a in inst[k]:
-   if k in ["birchA","birchB","apple","pineA","spruceA"] and min(Vector2(a[0],a[2]).length(),Vector2(a[0]+44,a[2]+96).length(),Vector2(a[0]-60,a[2]+122).length(),Vector2(a[0]-92,a[2]+36).length())<52:
-    var trunk=CylinderShape3D.new();trunk.height=2.8*a[4];trunk.radius=(.21 if k in ["pineA","spruceA"] else .19)*a[4]
-    var cc=CollisionShape3D.new();cc.shape=trunk;cc.position=Vector3(a[0],a[1]+trunk.height*.5,a[2]);stat.add_child(cc)
    var chunk_size=16. if k.begins_with("meadow") or k=="bush" else 32.
    var b=Vector2i(floori(a[0]/chunk_size),floori(a[2]/chunk_size))
    if not chunks.has(b): chunks[b]=[]
@@ -100,7 +109,7 @@ func _ready():
    mi.multimesh=mm
    mi.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if k.begins_with("meadow") or k=="reed" else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
    mi.visibility_range_end=(49 if high_renderer else 31) if k.begins_with("meadow") else (tree_near_distance if far!=null else (95 if k=="bush" else 160))
-   mi.visibility_range_end_margin=12
+   mi.visibility_range_end_margin=10 if far!=null else 12
    # Fine ground cover is below the water-reflection horizon: main and rear-view cameras
    # keep it, but the lake camera draws just architecture and tree crowns.
    if k.begins_with("meadow") or k=="reed":mi.layers=4
@@ -123,7 +132,7 @@ func _ready():
  plane.size=Vector2(103,91)
  water.mesh=plane
  var wm=ShaderMaterial.new()
- wm.shader=load("res://art/lake_real.gdshader");water_material=wm;wm.set_shader_parameter("panorama",realistic.panorama())
+ wm.shader=load("res://art/lake_real.gdshader");water_material=wm;wm.set_shader_parameter("panorama",realistic.panorama());wm.set_shader_parameter("shore_profile",load("res://art/lake_shore_v7.png"));wm.set_shader_parameter("has_shore_profile",1.0)
  water.material_override=wm;water.position=Vector3(92,LAKE_Y,6);water.layers=2
  water.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;water_node=water
  add_child(water)
@@ -150,7 +159,7 @@ func _ready():
   env.glow_enabled=true;env.glow_intensity=.12;env.glow_bloom=.045;env.glow_hdr_threshold=1.15
   env.volumetric_fog_enabled=true;env.volumetric_fog_density=.0023;env.volumetric_fog_length=78.
  var we=WorldEnvironment.new();we.environment=env;add_child(we)
- sun=DirectionalLight3D.new();sun.light_angular_distance=1.35;sun.shadow_enabled=true
+ sun=DirectionalLight3D.new();sun.light_angular_distance=2.0;sun.shadow_enabled=true
  sun.directional_shadow_max_distance=110. if high_renderer else 82.;sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
  sun.shadow_bias=.037;sun.shadow_normal_bias=.48;sun.shadow_blur=1.35
  add_child(sun)
@@ -194,6 +203,7 @@ func refresh_reflection(main:Camera3D):
  reflection_env.ambient_light_energy=env.ambient_light_energy
  reflection_env.ambient_light_color=env.ambient_light_color
  reflection_env.fog_light_color=env.fog_light_color
+ reflection_env.fog_density=env.fog_density;reflection_env.adjustment_enabled=env.adjustment_enabled;reflection_env.adjustment_brightness=env.adjustment_brightness;reflection_env.adjustment_contrast=env.adjustment_contrast;reflection_env.adjustment_saturation=env.adjustment_saturation
  reflection_view.render_target_update_mode=SubViewport.UPDATE_ONCE
  reflection_updates+=1
 func lake_in_view(main:Camera3D,margin:float=0.)->bool:
@@ -235,15 +245,18 @@ func _process(delta):
   reflection_active=true
   water_material.set_shader_parameter("has_planar",1.0)
 func update_light(hour:float):
- var a=(hour-4.85)*PI/15.4;var elev=sin(a) # longer May daylight, sunrise 04:51 / sunset 20:15
+ var a=(hour-6.0)*PI/13.7;var elev=sin(a) # April sunrise 06:00, sunset 19:42
  var sd=Vector3(-cos(a)*.95,elev*.92,-.42).normalized()
  var b=smoothstep(-.10,.45,elev);var sunon=smoothstep(-.055,.27,elev)
  sun.look_at_from_position(Vector3.ZERO,-sd,Vector3.UP)
- sun.light_color=Color("#ffb67d").lerp(Color("#fff0df"),b*.87)
+ sun.light_color=Color("#ffb67a").lerp(Color("#f7f0e2"),smoothstep(.17,.72,elev))
  sun.light_energy=lerpf(.012,1.24,sunon) if high_renderer else lerpf(.015,1.03,sunon)
- env.ambient_light_energy=lerpf(.085,.44,b)
- env.ambient_light_color=Color("#536887").lerp(Color("#cbd7dc"),b)
- env.fog_light_color=Color("#263951").lerp(Color("#afc3cd"),b)
+ env.ambient_light_energy=lerpf(.115,.47,b)
+ env.ambient_light_color=Color("#607e98").lerp(Color("#cad8e2"),b)
+ env.fog_light_color=Color("#3a5369").lerp(Color("#b3c9d2"),b)
+ env.fog_density=lerpf(.0054,.0025,b)
+ if high_renderer:
+  env.volumetric_fog_density=lerpf(.011,.005,b);env.volumetric_fog_albedo=Color("#d3e2e8");env.volumetric_fog_anisotropy=.32;env.volumetric_fog_ambient_inject=.14;env.volumetric_fog_sky_affect=.10
  var az=.6259-atan2(sd.x,sd.z) # sun location measured in the licensed HDRI
  water_material.set_shader_parameter("daylight",b);water_material.set_shader_parameter("sun_dir",sd);water_material.set_shader_parameter("azimuth",az)
  sky_mat.set_shader_parameter("daylight",b);sky_mat.set_shader_parameter("night_amount",1.-sunon);sky_mat.set_shader_parameter("sun_dir",sd);sky_mat.set_shader_parameter("azimuth",az)
@@ -257,6 +270,11 @@ func _apply_graphics(profile:Dictionary):
  var effects=int(profile.get("effects",2))
  var refl=int(profile.get("reflection",2))
  var foliage=int(profile.get("foliage",2))
+ var grade=clampi(int(profile.get("grade",1)),0,2)
+ env.adjustment_enabled=grade>0
+ env.adjustment_brightness=[1.,1.015,.97][grade]
+ env.adjustment_contrast=[1.,1.07,1.105][grade]
+ env.adjustment_saturation=[1.,.91,.80][grade]
  reflection_quality=refl
  reflection_width=([128,320,640,896] if high_renderer else [128,256,512,768])[refl]
  reflection_interval=([1.,.52,.25,.13] if high_renderer else [1.,.64,.32,.18])[refl]
@@ -277,6 +295,8 @@ func _apply_graphics(profile:Dictionary):
   env.ssil_enabled=effects>=2
   env.ssr_enabled=effects>=2
   env.volumetric_fog_enabled=effects>=2
+  RenderingServer.sub_surface_scattering_set_quality([0,1,2,3][effects])
+  RenderingServer.sub_surface_scattering_set_scale(.075,.018)
   env.ssr_max_steps=96 if effects==3 else 48
   env.volumetric_fog_length=96. if effects==3 else 78.
   RenderingServer.environment_set_ssao_quality(3 if effects==3 else (1 if effects==1 else 2),effects<3,.5,2,50.,300.)
@@ -313,7 +333,12 @@ func wheel_ground_at(x:float,z:float)->float:
  var y=roads_model.height_at(x,z)
  if abs(x)<4.03 and abs(z)<4.99:y=maxf(y,.108)
  return y
+func snow_wheel_ground_at(x:float,z:float)->float:
+ return wheel_ground_at(x,z)+snow_depth.height_offset_at(x,z)
 func road_at(p:Vector3)->float:
  return roads_model.grip_at(p.x,p.z)
 func surface_at(x:float,z:float)->String:
  return roads_model.surface_at(x,z)
+
+func snow_sample_at(x:float,z:float)->Vector4:
+ return snow_surface.sample(x,z)

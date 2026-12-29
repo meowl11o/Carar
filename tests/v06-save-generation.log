@@ -1,0 +1,139 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS main menu is visible
+PASS real graphics settings provide Off 2x 4x 8x
+PASS high preset applies actual renderer-specific MSAA
+PASS viewport MSAA enum really changed to 0
+PASS viewport MSAA enum really changed to 1
+PASS viewport MSAA enum really changed to 2
+PASS viewport MSAA enum really changed to 3
+PASS actual viewport 16x anisotropic filtering
+PASS Compatibility hides unsupported TAA and screen AA
+PASS actual render resolution scale applied
+PASS independent graphics settings saved to ConfigFile
+PASS saved settings reloaded into actual viewport and realtime mirrors
+PASS low preset disables expensive shadows/foliage/mirrors
+PASS high preset restores detailed graphics and real mirror quality
+PASS graphics panel accessible from live main menu
+PASS graphics back returns to main menu
+PASS actual loaded mip chain: art/scans/asphalt_albedo.jpg levels=11
+PASS actual loaded mip chain: art/scans/asphalt_normal.jpg levels=11
+PASS actual loaded mip chain: art/scans/wood_albedo.jpg levels=11
+PASS actual loaded mip chain: art/scans/micro_normal.png levels=9
+PASS actual loaded mip chain: art/scans/carcloth_normal.png levels=10
+PASS actual loaded mip chain: art/road_material_mask.png levels=11
+PASS actual loaded mip chain: art/landscape_mask.png levels=10
+PASS packed physical height samples remain unmipmapped
+PASS terrain uses explicit world-space sampling gradients
+PASS all 3848 visual trunks have batched physical colliders
+PASS shared quantized tree collider resources
+PASS remote woodland trunk exists outside old collision zones
+PASS physics ray hits remote visible trunk
+MIP LEVELS TOTAL 73 / BATCHED TREE COLLIDERS 245
+PASS photographic PBR terrain and licensed HDR sky loaded
+PASS reflective lake material uses real environment
+PASS diverse woodland and dense meadow data imported
+PASS canopy and spring moisture terrain atlas imported
+PASS lake is excluded from its own mirror camera
+PASS contact shadow conforms to physical ground
+PASS May still has full afternoon light
+PASS contact occlusion plane follows original chassis
+PASS day/night lighting remains dynamic
+PASS near/far tree instance LOD pairs
+PASS third distant LOD uses compact baked tree silhouettes
+PASS economy replaces nearby foliage and disables shadows
+PASS normal quality restores near models and shadows
+PASS start button connected
+PASS first-person entry
+PASS WASD physically moves player
+LOOK_TARGET take:engine
+PASS crosshair targets workbench engine
+PASS E interaction takes physical engine
+PASS incomplete car refuses ignition
+PASS radiator requires engine
+PASS reachable pickup engine
+PASS aimed socket engine
+PASS reachable fastener engine0
+PASS reachable fastener engine1
+PASS reachable fastener engine2
+PASS tightened under cursor engine
+PASS reachable pickup radiator
+PASS aimed socket radiator
+PASS reachable fastener radiator0
+PASS reachable fastener radiator1
+PASS tightened under cursor radiator
+PASS reachable pickup battery
+PASS aimed socket battery
+PASS reachable fastener battery0
+PASS reachable fastener battery1
+PASS tightened under cursor battery
+PASS reachable pickup wheel
+PASS aimed socket wheel
+PASS reachable fastener wheel0
+PASS reachable fastener wheel1
+PASS reachable fastener wheel2
+PASS reachable fastener wheel3
+PASS tightened under cursor wheel
+PASS reachable can oil
+PASS accessible filler oil
+PASS reachable can cool
+PASS accessible filler cool
+PASS reachable can fuel
+PASS accessible filler fuel
+PASS car ready after all mechanical dependencies
+PASS job and physical trunk cargo
+PASS ignition after building
+PASS separate dashboard graphics exist
+PASS steering rim follows front steering state
+PASS physical speedometer needle follows vehicle speed
+PASS cabin mouse-look rotates driving camera
+PASS three real mirror cameras exclude recursive mirror surfaces
+PASS manual driving regression uses actual fixed physics frame
+PASS garage exit under engine power
+PASS fuel consumed
+PASS handbrake stops car
+PASS steering changes heading
+ROUTE actual=(88.87787, -0.394064, -40.25441) metres=108.956287238281 targets=19/19 health=97.9504675424113
+PASS uninterrupted drive from garage to pier via road
+PASS visual tyre suspension follows the unchanged road collider
+PASS headless run skips graphical mirror workload
+PASS service-station exchange
+PASS unload parcel
+PASS paid complete delivery
+PASS save complete
+PASS load valid slot
+PASS economy, vehicle and job persist
+PASS loading an old-format game save does not replace graphics preferences
+PASS interactive journal
+PASS stranded-car recovery
+PASS different physical road materials classified
+PASS actual collision mesh has smooth elevated road crest
+PASS coasting preserves physical momentum rather than instant stop
+PASS handbrake slows with inertia over multiple steps
+DRIFT max_lateral_mps=4.06018209457397
+PASS turn plus handbrake develops true lateral tyre slip
+CREST air_seconds=0.78333333333333 max_gap_m=0.91704628241004 peak_vertical_mps=3.28256630897522 landing_mps=4.4019341468811
+PASS real terrain crest launches car above collision surface under gravity
+PASS airborne vehicle actually lands
+IMPACT impulse_mps=9.40568496704102 incoming=(8.397933, 0.0, -2.324197) outgoing=(-1.007752, 0.0, -1.836236)
+PASS physical collision transfers an impulse and damages vehicle
+PASS collision retains nonzero glancing momentum and loses energy
+PASS recovery clears physical momentum
+CRASH_TREE actual=true events=1 zone=front severity=0.39023586398633 point=(-0.62015, 1.430016, -2.010404) impulse_mps=12.7830931091309 vertices=58154 peak_m=0.10921570658684 wheel_detached=false bonnet_detached=false
+PASS actual collision against existing orchard tree
+PASS tree impact creates localized persistent damage event
+PASS real locally deformed body vertices after tree collision
+PASS front crash damages engine and cooling
+PASS crash changes suspension and steering
+CRASH_BOLLARD actual=true events=1 severity=1.0 zone=front point=(-0.799168, 1.367366, -2.009178) inbound_mps=21.1846485137939 impulse_mps=23.7268063354492 vertices=101728 peak_m=0.55861324071884 wheel=true bonnet=true
+PASS high-speed real bollard impact produces substantial deformation
+PASS severe crash detaches physical bonnet
+PASS front-left collision detaches the existing installable wheel
+PASS save deformed crash state
+PASS reload crash state
+PASS crash zones/events and mesh deformation are replayed
+PASS crash-detached parts survive save reload
+PASS workshop payment restores functional condition
+PASS workshop restores original body, bonnet and wheel
+PASS workshop restores handling and clears debris
+RESULT failures=0

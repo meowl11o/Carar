@@ -1,0 +1,28 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+PASS carry engine
+PASS fit engine
+PASS tighten engine
+PASS carry radiator
+PASS fit radiator
+PASS tighten radiator
+PASS carry battery
+PASS fit battery
+PASS tighten battery
+PASS carry wheel
+PASS fit wheel
+PASS tighten wheel
+PASS pour oil
+PASS pour cool
+PASS pour fuel
+CRASH_CAPTURE 01-before-tree-impact.png error=0
+CRASH_TREE actual=true events=1 zone=front severity=0.37222176511591 point=(-0.620161, 1.43964, -2.018575) impulse_mps=12.4284136962891 vertices=54788 peak_m=0.10118892043829 wheel_detached=false bonnet_detached=false
+CRASH_CAPTURE 02-after-tree-impact.png error=0
+CRASH_CAPTURE 03-before-bollard-impact.png error=0
+CRASH_BOLLARD actual=true events=1 severity=0.34876735933279 zone=front point=(-0.774059, 1.398632, -2.000742) inbound_mps=10.6799535751343 impulse_mps=11.9615480041504 vertices=49436 peak_m=0.09124241769314 wheel=false bonnet=false
+CRASH_CAPTURE 04-after-bollard-impact.png error=0
+CRASH_CAPTURE 05-crumpled-front.png error=0
+CRASH CAPTURE OK

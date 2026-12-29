@@ -120,15 +120,17 @@ func run(g):
  await frames(g,5)
  check(g.ui.cover.visible and not g.started,"main menu is visible")
  graphics_regression(g)
+ preload("res://scripts/texture_tree_regression.gd").new().run(self,g)
+ preload("res://scripts/winter_regression.gd").new().visuals(self,g)
  check(g.level.realistic.ground_material!=null and g.level.realistic.panorama()!=null,"photographic PBR terrain and licensed HDR sky loaded")
  check(g.level.water_material!=null and g.level.water_material.get_shader_parameter("panorama")!=null,"reflective lake material uses real environment")
  var ecology=g.level.data("instances")
  var tree_count=ecology.birchA.size()+ecology.birchB.size()+ecology.pineA.size()+ecology.spruceA.size()+ecology.apple.size()
- check(tree_count>=3800 and ecology.meadow.size()+ecology.meadowB.size()>12000,"diverse woodland and dense meadow data imported")
+ check(tree_count>=3800 and ecology.meadow.size()+ecology.meadowB.size()>8000,"diverse woodland and surviving early-spring meadow data imported")
  check(g.level.realistic.ground_material.get_shader_parameter("landscape_mask")!=null,"canopy and spring moisture terrain atlas imported")
  check(g.level.water_node.layers==2 and g.level.water_material.shader!=null,"lake is excluded from its own mirror camera")
  check(g.contact_shadow.material_override is ShaderMaterial and g.contact_shadow.mesh.subdivide_width>0,"contact shadow conforms to physical ground")
- var spring_day=g.level.sun.light_energy;g.level.update_light(17.0);check(g.level.sun.light_energy>spring_day*.85,"May still has full afternoon light");g.level.update_light(8.15)
+ var spring_day=g.level.sun.light_energy;g.level.update_light(17.0);check(g.level.sun.light_energy>spring_day*.85,"April still has full afternoon light");g.level.update_light(8.15)
  check(g.contact_shadow!=null and g.contact_shadow.mesh!=null,"contact occlusion plane follows original chassis")
  var before_day=g.level.sun.light_energy;g.level.update_light(1.0);check(g.level.sun.light_energy<before_day*.4,"day/night lighting remains dynamic");g.level.update_light(8.15)
  check(g.level.near_trees.size()>0 and g.level.far_trees.size()==g.level.near_trees.size(),"near/far tree instance LOD pairs")
@@ -213,8 +215,13 @@ func run(g):
  g.recover();check(g.car.position.distance_to(Vector3.ZERO)<1.,"stranded-car recovery")
  await frames(g,1)
  physics_regression(g)
+ await preload("res://scripts/crash_regression.gd").new().run(self,g)
+ await preload("res://scripts/winter_regression.gd").new().run(self,g)
+ await preload("res://scripts/snow_depth_regression.gd").new().run(self,g)
+ await preload("res://scripts/arcade_regression.gd").new().run(self,g)
  print("RESULT failures=",failures);await g.shutdown(0 if failures==0 else 1)
 func route_test(g):
+ g.repair_crash_damage()
  # Reference driver: the vehicle is reset only at the garage. No destination teleport.
  g.speed=0.;g.car.position=Vector3(0,.12,0);g.car.rotation=Vector3.ZERO;g.car.velocity=Vector3.ZERO;g.visual.rotation=Vector3.ZERO;g.health=98.;g.steering=0.;g.sample_t=0.;g.reset_vehicle_motion()
  var paths=g.level.routes
@@ -223,6 +230,7 @@ func route_test(g):
   var xy=paths[1][0][n];way.append(Vector2(xy[0],xy[1]))
  way.append(Vector2(90.5,-40.3))
  var j=0;var travel=0.;var prev=g.car.position
+ var stuck_ticks=0;var first_stuck=false
  for ticks in 4200:
   var cp=Vector2(g.car.position.x,g.car.position.z)
   if cp.distance_to(way[j])<2.8:
@@ -230,9 +238,16 @@ func route_test(g):
    if j>=way.size():break
   var direction=(way[j]-cp).normalized()
   var error=wrapf(atan2(-direction.x,-direction.y)-g.car.rotation.y,-PI,PI)
-  var desired=3.0 if abs(error)>.53 else 6.0
-  g.update_drive(1./60.,1. if g.speed<desired else 0.,clampf(error*2.35,-1.,1.),false)
-  travel+=prev.distance_to(g.car.position);prev=g.car.position
+  # Keep real momentum up the thawing approach. On a slippery uphill,
+  # coasting too early may stall the reference driver; steer gently on ice.
+  var desired=3.0 if abs(error)>.53 else (7.5 if j>=14 else 6.0)
+  var steer_gain=1.75 if j>=14 else 2.35
+  g.update_drive(1./60.,1. if g.speed<desired else 0.,clampf(error*steer_gain,-1.,1.),false)
+  var moved:float=prev.distance_to(g.car.position)
+  travel+=moved;prev=g.car.position
+  stuck_ticks=stuck_ticks+1 if moved<.003 else 0
+  if stuck_ticks==120 and not first_stuck:
+   first_stuck=true;print("ROUTE_STALL target=",j," p=",g.car.position," speed=",g.speed," yaw=",g.car.rotation.y," running=",g.running," fuel=",g.fuel," grip=",g.vehicle.road_mu," air=",g.vehicle.airborne," floor=",g.car.is_on_floor())
  for n in 100:g.update_drive(1./60.,0.,0.,true)
  print("ROUTE actual=",g.car.position," metres=",travel," targets=",j,"/",way.size()," health=",g.health)
  check(j==way.size() and travel>85. and g.health>88.,"uninterrupted drive from garage to pier via road")

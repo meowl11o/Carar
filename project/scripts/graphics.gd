@@ -28,22 +28,22 @@ func _defaults()->Dictionary:
  d["vsync"]=true;d["fps"]=60;d["window_mode"]=0;d["resolution"]="1280x720"
  return d
 func _preset(name:String)->Dictionary:
- var d={"preset":name,"msaa":2 if high_renderer else 1,"screen_aa":0,"taa":false,"scale":1.0,"shadows":2,"effects":2,"reflection":2,"mirror":2,"foliage":2,"filter":4}
+ var d={"preset":name,"msaa":2 if high_renderer else 1,"screen_aa":0,"taa":false,"scale":1.0,"shadows":2,"effects":2,"reflection":2,"mirror":2,"foliage":2,"filter":4,"blur":1,"grade":1,"beam":2}
  match name:
   "low":
-   d.merge({"msaa":0,"screen_aa":0,"scale":.75 if high_renderer else .85,"shadows":0,"effects":0,"reflection":0,"mirror":0,"foliage":0,"filter":0},true)
+   d.merge({"msaa":0,"screen_aa":0,"scale":.75 if high_renderer else .85,"shadows":0,"effects":0,"reflection":0,"mirror":0,"foliage":0,"filter":0,"blur":0,"grade":1,"beam":0},true)
   "medium":
-   d.merge({"msaa":1,"screen_aa":1 if high_renderer else 0,"scale":.85 if high_renderer else .9,"shadows":1,"effects":1,"reflection":1,"mirror":1,"foliage":1,"filter":2},true)
+   d.merge({"msaa":1,"screen_aa":1 if high_renderer else 0,"scale":.85 if high_renderer else .9,"shadows":1,"effects":1,"reflection":1,"mirror":1,"foliage":1,"filter":2,"blur":0,"grade":1,"beam":1},true)
   "high":
    d["screen_aa"]=0
   "ultra":
-   d.merge({"msaa":3 if high_renderer else 2,"screen_aa":2 if high_renderer else 0,"scale":1.0,"shadows":3,"effects":3,"reflection":3,"mirror":3,"foliage":3,"filter":4},true)
+   d.merge({"msaa":3 if high_renderer else 2,"screen_aa":2 if high_renderer else 0,"scale":1.0,"shadows":3,"effects":3,"reflection":3,"mirror":3,"foliage":3,"filter":4,"blur":2,"grade":1,"beam":3},true)
  return d
 func renderer_name()->String:
  return "Forward+ (Vulkan)" if high_renderer else "Compatibility (OpenGL)"
 func supports(key:String)->bool:
  if key in ["effects","screen_aa","taa"]:return high_renderer
- if key in ["preset","msaa","scale","shadows","reflection","mirror","foliage","filter","vsync","fps","window_mode","resolution"]:return true
+ if key in ["preset","msaa","scale","shadows","reflection","mirror","foliage","filter","vsync","fps","window_mode","resolution","blur","grade","beam"]:return true
  return false
 func _entries(values:Array, labels:Array)->Array:
  var a=[]
@@ -62,6 +62,9 @@ func options(key:String)->Array:
   "reflection":return _entries([0,1,2,3],["Только небо","Низкие","Высокие","Ультра"])
   "mirror":return _entries([0,1,2,3],["Выкл.","Центральное 8 Гц","Все зеркала 15 Гц","Все зеркала каждый кадр"])
   "foliage":return _entries([0,1,2,3],["Низкая","Средняя","Высокая","Ультра"])
+  "blur":return _entries([0,1,2],["Выкл.","Мягкое","Выразительное"])
+  "grade":return _entries([0,1,2],["Нейтрально","Оттепель","Холодный вечер"])
+  "beam":return _entries([0,1,2,3],["Выкл.","Низкие","Высокие","Ультра"])
   "filter":return _entries([0,1,2,3,4],["Линейная","Анизотропная 2×","Анизотропная 4×","Анизотропная 8×","Анизотропная 16×"])
   "vsync":return _entries([false,true],["Выкл.","Вкл."])
   "fps":return _entries([0,30,45,60,90,120,144,165,240],["Без ограничения","30","45","60","90","120","144","165","240"])
@@ -82,7 +85,7 @@ func set_value(key:String,value,persist:bool=true)->void:
   else:apply_preset(value,persist);return
  else:
   data[key]=value
-  if key in ["msaa","screen_aa","taa","scale","shadows","effects","reflection","mirror","foliage","filter"]:
+  if key in ["msaa","screen_aa","taa","scale","shadows","effects","reflection","mirror","foliage","filter","blur","grade","beam"]:
    data.preset="custom"
   # Temporal and MSAA are genuine alternatives in this profile. TAA + MSAA
   # would otherwise use enormous memory on an 8 GB card, with little benefit.
@@ -108,7 +111,8 @@ func apply():
  if high_renderer:
   viewport.screen_space_aa=int(data.screen_aa)
   viewport.use_taa=bool(data.taa)
- var level_signature={"preset":data.preset,"shadow":data.shadows,"effects":data.effects,"reflection":data.reflection,"foliage":data.foliage}
+ if game.spring_fx!=null:game.spring_fx.set_profile(int(data.blur),int(data.beam))
+ var level_signature={"preset":data.preset,"shadow":data.shadows,"effects":data.effects,"reflection":data.reflection,"foliage":data.foliage,"grade":data.grade}
  if _last_level!=level_signature:
   level.apply_graphics(data);_last_level=level_signature
  var r=int(data.mirror)

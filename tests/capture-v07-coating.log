@@ -1,0 +1,25 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+PASS carry engine
+PASS fit engine
+PASS tighten engine
+PASS carry radiator
+PASS fit radiator
+PASS tighten radiator
+PASS carry battery
+PASS fit battery
+PASS tighten battery
+PASS carry wheel
+PASS fit wheel
+PASS tighten wheel
+PASS pour oil
+PASS pour cool
+PASS pour fuel
+COATING_CAPTURE 01-clean-car.png error=0 state={ "snow": [0.0, 0.0, 0.0, 0.0], "slush": [0.0, 0.0, 0.0, 0.0], "wetness": 0.15, "salt": 0.29 }
+COATING_ROUTE actual=19.3207646459341 way=171 coating={ "snow": [0.54510980844498, 0.54474669694901, 0.54515850543976, 0.54461032152176], "slush": [0.10755115002394, 0.10755115002394, 0.10755115002394, 0.10755115002394], "wetness": 0.72, "salt": 0.51208333333333 }
+COATING_CAPTURE 02-snow-coated-car.png error=0 state={ "snow": [0.54510980844498, 0.54474669694901, 0.54515850543976, 0.54461032152176], "slush": [0.10755115002394, 0.10755115002394, 0.10755115002394, 0.10755115002394], "wetness": 0.72, "salt": 0.51208333333333 }
+COATING_CAPTURE 03-snow-coated-rear.png error=0 state={ "snow": [0.54510980844498, 0.54474669694901, 0.54515850543976, 0.54461032152176], "slush": [0.10755115002394, 0.10755115002394, 0.10755115002394, 0.10755115002394], "wetness": 0.72, "salt": 0.51208333333333 }
+COATING CAPTURE OK

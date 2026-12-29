@@ -1,0 +1,15 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+ARCADE_CAPTURE 01-arcade-main-menu.png (1280, 720) error=0
+ARCADE_IMPACT event=1 zone=front severity=0.37222176511591 impulse=12.4284136962891 collider=TreeTrunks_-1_-1 contact=(-13.775, 1.380426, -3.0)
+ARCADE_IMPACT event=2 zone=right severity=1.0 impulse=23.6605895996094 collider=QASideConcreteBarrier contact=(65.80853, -1.356676, -42.20898)
+ARCADE_IMPACT event=3 zone=rear severity=1.0 impulse=23.6200994873047 collider=QARearConcreteBollard contact=(71.35096, 0.234222, -41.55132)
+ARCADE_CAPTURE 02-arcade-rear-impact.png (1280, 720) error=0
+ARCADE_IMPACT event=4 zone=front severity=1.0 impulse=23.7762365722656 collider=QAFrontConcreteBollard contact=(58.56766, -1.351637, -36.7448)
+ARCADE_CAPTURE 03-arcade-after-four-impacts.png (1280, 720) error=0
+ARCADE_CAPTURE 04-arcade-physical-debris.png (1280, 720) error=0
+ARCADE_CAPTURE 05-arcade-after-R-reset.png (1280, 720) error=0
+ARCADE CAPTURE OK physical impacts=true/true/true/true debris=6 repaired=true

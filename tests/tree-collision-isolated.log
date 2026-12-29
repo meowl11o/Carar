@@ -1,0 +1,11 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS: all 3848 visual trees have one actual trunk
+PASS: static chunk compounds are bounded
+PASS: quantized cylinder resources reused
+PASS: remote previously uncollidable forest trunk exists
+PASS: real ray hits remote 1-layer trunk compound
+PASS: physical hit located at visible trunk radius
+PASS: CharacterBody3D vehicle motion blocked by trunk
+PASS: real vehicle collision hits tree body, not foliage
+TREES=3848 CHUNKS=245 SHAPE_RESOURCES=185 FAIL=0

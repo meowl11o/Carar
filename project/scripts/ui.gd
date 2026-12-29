@@ -62,7 +62,7 @@ func setup(g):
  footer=txt(hud,"",Vector2.ZERO,Vector2(1050,38),15,Color("#eee9d9"));anchored(footer,Vector2(.5,1),Vector2(-525,-45));footer.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  footer.add_theme_constant_override("outline_size",4);footer.add_theme_color_override("font_outline_color",Color("#27312f"))
  cross=txt(hud,"·",Vector2.ZERO,Vector2(36,36),30,MILK,true);anchored(cross,Vector2(.5,.5),Vector2(-18,-18));cross.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
- driving=txt(hud,"",Vector2.ZERO,Vector2(395,84),28,MILK,true);anchored(driving,Vector2(1,1),Vector2(-420,-170));driving.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+ driving=txt(hud,"",Vector2.ZERO,Vector2(395,112),26,MILK,true);anchored(driving,Vector2(1,1),Vector2(-420,-196));driving.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
  driving.add_theme_constant_override("outline_size",6);driving.add_theme_color_override("font_outline_color",PINE)
  toast=txt(hud,"",Vector2.ZERO,Vector2(1200,45),20,GOLD,true);anchored(toast,Vector2(.5,1),Vector2(-600,-159));toast.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
  toast.add_theme_constant_override("outline_size",5);toast.add_theme_color_override("font_outline_color",Color("#27312f"))
@@ -78,28 +78,41 @@ func showmenu(initial):
  for c in cover.get_children():
   c.hide();c.queue_free()
  cover.visible=true;hud.visible=false;mapwin.visible=false
- page=panel(cover,Vector2(0,0),Vector2(492,720),Color(.032,.065,.060,.91),0)
+ page=panel(cover,Vector2(0,0),Vector2(492,720),Color(.032,.065,.060,.94),0)
  page.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE);page.offset_right=492
- panel(page,Vector2(36,47),Vector2(52,5),GOLD,0)
- txt(page,"БЕРЕГОВОЕ   /   МАЙ 1998",Vector2(36,54),Vector2(440,50),20,GOLD,true)
- txt(page,"MY SPRING\nCARAR",Vector2(30,111),Vector2(453,146),67,MILK,true)
- txt(page,"ПОДОРОЖНАЯ  •  ВЫПУСК 05",Vector2(39,263),Vector2(425,26),16,MINT,true)
- var blurb=txt(page,"За воротами пахнет сырой землёй.\nВ гараже ждёт недособранный универсал.\nДо пристани всего один хороший запуск.",Vector2(39,309),Vector2(430,89),17,MILK)
- if not initial:blurb.text="Смена приостановлена.\nМир и автомобиль ждут тебя."
- var y=426
+ panel(page,Vector2(36,33),Vector2(52,5),GOLD,0)
+ txt(page,"БЕРЕГОВОЕ   /   АПРЕЛЬ 1998",Vector2(36,43),Vector2(440,40),19,GOLD,true)
+ txt(page,"MY SPRING\nCARAR",Vector2(30,85),Vector2(453,146),67,MILK,true)
+ txt(page,"СВОБОДНЫЙ ЗАЕЗД  •  ВЫПУСК 08",Vector2(39,233),Vector2(425,26),16,MINT,true)
  if initial:
+  txt(page,"01   КАРЬЕРА",Vector2(38,269),Vector2(412,28),16,GOLD,true)
   var has=game.has_save()
-  btn(page,"ПРОДОЛЖИТЬ" if has else "НАЧАТЬ СМЕНУ",Vector2(38,y),Vector2(412,48),func():game.start_session(has),true)
-  if has:btn(page,"Начать заново…",Vector2(38,y+57),Vector2(412,40),func():confirm_new())
+  btn(page,"ПРОДОЛЖИТЬ" if has else "НАЧАТЬ СМЕНУ",Vector2(38,305),Vector2(412,45),func():game.start_session(has),true)
+  if has:btn(page,"Начать заново…",Vector2(38,356),Vector2(412,31),func():confirm_new())
+  else:txt(page,"Собери универсал, заработай на доставках.",Vector2(38,354),Vector2(412,32),15,MILK)
+  panel(page,Vector2(38,398),Vector2(412,1),Color("#49645a"),0)
+  txt(page,"02   АРКАДА",Vector2(38,409),Vector2(412,26),16,MINT,true)
+  var arcade=btn(page,"АРКАДА — СВОБОДНЫЙ ЗАЕЗД",Vector2(38,444),Vector2(412,46),func():game.start_arcade())
+  arcade.add_theme_font_size_override("font_size",18)
+  txt(page,"Без сборки и бензина. R — полный ремонт.",Vector2(38,494),Vector2(412,29),15,MILK)
  else:
-  btn(page,"ВЕРНУТЬСЯ ЗА РУЛЬ" if game.driving else "ПРОДОЛЖИТЬ СМЕНУ",Vector2(38,y),Vector2(412,48),func():game.resume_game(),true)
-  btn(page,"Записать в гаражную книгу",Vector2(38,y+59),Vector2(412,38),func():game.save_game();game.resume_game();say("Смена записана."))
-  btn(page,"Эвакуировать машину домой",Vector2(38,y+105),Vector2(412,38),func():game.recover();game.resume_game())
- var yy=582 if not initial else 540
+  var mode_title="АРКАДА  /  СВОБОДНЫЙ ЗАЕЗД" if game.arcade_mode else "КАРЬЕРА  /  СМЕНА НА ПАУЗЕ"
+  txt(page,mode_title,Vector2(38,273),Vector2(412,38),17,GOLD,true)
+  if game.arcade_mode:
+   btn(page,"ВЕРНУТЬСЯ В ЗАЕЗД",Vector2(38,319),Vector2(412,47),func():game.resume_game(),true)
+   btn(page,"Рестарт машины  [R]",Vector2(38,377),Vector2(412,38),func():game.restart_arcade())
+   txt(page,"Ремонт бесплатный. Карьера не меняется.",Vector2(38,421),Vector2(412,34),15,MINT)
+   btn(page,"В главное меню",Vector2(38,469),Vector2(412,38),func():game.return_to_menu())
+  else:
+   btn(page,"ВЕРНУТЬСЯ ЗА РУЛЬ" if game.driving else "ПРОДОЛЖИТЬ СМЕНУ",Vector2(38,319),Vector2(412,47),func():game.resume_game(),true)
+   btn(page,"Записать в гаражную книгу",Vector2(38,377),Vector2(412,38),func():game.save_game();game.resume_game();say("Смена записана."))
+   btn(page,"Эвакуировать машину домой",Vector2(38,423),Vector2(412,38),func():game.recover();game.resume_game())
+   btn(page,"В главное меню",Vector2(38,469),Vector2(412,38),func():game.return_to_menu())
+ var yy=540
  btn(page,"Настройки графики",Vector2(38,yy),Vector2(253,39),func():showgraphics(initial))
  btn(page,"Звук: "+("выкл" if game.muted else "вкл"),Vector2(302,yy),Vector2(148,39),func():game.toggle_mute();showmenu(initial))
  btn(page,"Выход",Vector2(38,yy+48),Vector2(412,37),func():game.quit_game())
- txt(page,"БЕРЕГОВОЙ АВТОКЛУБ     •     0.5",Vector2(38,665),Vector2(415,27),13,MINT,true)
+ txt(page,"БЕРЕГОВОЙ АВТОКЛУБ     •     0.8",Vector2(38,665),Vector2(415,27),13,MINT,true)
 func showgraphics(initial=true):
  if settings_open:return
  settings_initial=initial;settings_open=true;cover.visible=true;hud.visible=false;mapwin.visible=false
@@ -131,8 +144,8 @@ func say(s:String):
 func tick(dt):
  if not hud.visible:return
  timer=maxf(0,timer-dt);if timer<=0:toast.text=""
- top.text="БЕРЕГОВОЕ    /    %02d:%02d" %[int(game.hour),int(fmod(game.hour,1.)*60)]
- status.text="%d ₣     ·     Рейсы: %d     ·     %s" %[game.money,game.jobs,"Ключ 13 мм" if game.tool else "Свободные руки" if game.held=="" else game.partname(game.held)]
+ top.text=("АРКАДА" if game.arcade_mode else "БЕРЕГОВОЕ")+"    /    %02d:%02d" %[int(game.hour),int(fmod(game.hour,1.)*60)]
+ status.text="Свободный заезд   ·   Ремонт [R]" if game.arcade_mode else "%d ₣     ·     Рейсы: %d     ·     %s" %[game.money,game.jobs,"Ключ 13 мм" if game.tool else "Свободные руки" if game.held=="" else game.partname(game.held)]
  objective.text=game.objective()
  interact.text=game.focus_text if not game.driving else ("I  ·  Зажигание" if not game.running else "Двигатель работает")
  cross.visible=not game.driving
@@ -141,7 +154,11 @@ func tick(dt):
  if game.driving and not top_toast:anchored(toast,Vector2(.5,0),Vector2(-600,10))
  elif not game.driving and top_toast:anchored(toast,Vector2(.5,1),Vector2(-600,-159))
  var mt="WASD ходить    E взаимодействие    ЛКМ ключ    T инструмент    G положить    Tab журнал    Esc пауза"
- if game.driving:mt="W/S газ и тормоз / реверс    A/D руль    Space ручник    Мышь обзор    C камера    I зажигание    F выйти    Tab карта"
+ if game.driving:mt="W/S газ и тормоз / реверс    A/D руль    Space ручник    Мышь обзор    C камера    I зажигание / L фары    F выйти    Tab карта"
+ if game.arcade_mode:mt="W/S газ и тормоз / реверс    A/D руль    Space ручник    C камера    R рестарт    F выйти    Tab карта" if game.driving else "WASD ходить    F сесть за руль    R рестарт машины    Tab карта    Esc пауза"
  footer.text=mt
- driving.text=("%02d км/ч   %s\n%.1f л    ·    %d%%" %[roundi(abs(game.speed)*3.6),game.gear(),game.fuel,roundi(game.health)]) if game.driving else ""
+ driving.text=""
+ if game.driving:
+  driving.text=("%02d км/ч   %s\nКУЗОВ %d%%  ·  R РЕМОНТ"%[roundi(abs(game.speed)*3.6),game.gear(),roundi(game.health)]) if game.arcade_mode else ("%02d км/ч   %s\n%.1f л    ·    %d%%" %[roundi(abs(game.speed)*3.6),game.gear(),game.fuel,roundi(game.health)])
+ if game.driving and game.vehicle.surface_type in ["snow","ice","wet"]:driving.text+="\n"+{"snow":"СНЕГ","ice":"ЛЁД","wet":"МОКРАЯ ДОРОГА"}[game.vehicle.surface_type]
 

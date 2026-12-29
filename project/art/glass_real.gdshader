@@ -15,7 +15,8 @@ void fragment(){
  vec2 p=vec2(glass_pos.x+glass_pos.z*.65,glass_pos.y);
  float lower=1.-smoothstep(1.06,1.29,glass_pos.y);
  float edge=clamp(lower*.5+smoothstep(.63,.84,abs(glass_pos.x))*.4,0.,1.);
- float dry_trail=pow(n(vec2(p.x*91.,p.y*5.)),3.);
+ float footprint=length(fwidth(p));
+ float dry_trail=pow(n(vec2(p.x*91.,p.y*5.)),3.)*(1.-smoothstep(.004,.014,footprint));
  float grime=(.11+.42*lower+.47*edge)*(.28+.39*n(p*14.)+.22*dry_trail);
  float windscreen=smoothstep(.55,.9,abs(glass_normal.z))*step(glass_pos.z,-.52);
  float w1=length(vec2(glass_pos.x+.44,glass_pos.y-1.064));
@@ -25,11 +26,11 @@ void fragment(){
  grime*=1.-wiped*windscreen*.87;
  ALBEDO=mix(tint,vec3(.43,.43,.36),grime*.22);
  METALLIC=.04;
- ROUGHNESS=.105+grime*.32;
+ ROUGHNESS=.13+grime*.32+.05*smoothstep(.002,.016,footprint);
  SPECULAR=.61;
  CLEARCOAT=.34;
  CLEARCOAT_ROUGHNESS=.16;
  ALPHA=clamp(.018+fresnel*.42+grime*.09,.028,.53);
  NORMAL_MAP=texture(micro,UV*16.).rgb;
- NORMAL_MAP_DEPTH=.018;
+ NORMAL_MAP_DEPTH=.018*(1.-.75*smoothstep(.003,.024,footprint));
 }

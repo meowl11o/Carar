@@ -1,0 +1,15 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS four grounded snow wheels
+PASS world-space High particles
+PASS world-space High particles
+PASS world-space High particles
+PASS world-space High particles
+PASS detached and low-slip ice suppressed, wet/mud active
+PASS slipping grounded ice active
+PASS airborne shutoff
+PASS parked shutoff
+PASS dry asphalt no cloud
+PASS low density six particles
+PASS exit drive stops spray
+WHEEL_SPRAY_QC_OK

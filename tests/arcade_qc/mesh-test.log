@@ -1,0 +1,45 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+SETUP 338ms entries=8 parts=["front_bumper", "rear_bumper", "headlight_left", "headlight_right", "taillight_left", "taillight_right"]
+PASS all six actual independent named parts imported
+ZONE front changed=100216 peak=0.50297939777374 ms=645
+PASS actual local deformation front
+ZONE right changed=167283 peak=0.32842007279396 ms=795
+PASS actual local deformation right
+ZONE rear changed=88620 peak=0.39112302660942 ms=287
+PASS actual local deformation rear
+ZONE front_left changed=65715 peak=0.47321873903275 ms=409
+PASS actual local deformation front_left
+CUMULATIVE { "changed": 340366, "stable": 109822, "peak": 0.74779152870178 }
+PASS cumulative multi-axis damage retains unaffected vertices and bounded displacement
+PASS deformed authored normals remain normalized and finite
+PASS actual deformed snapshot front_bumper
+PASS independent detachment front_bumper
+PASS actual deformed snapshot rear_bumper
+PASS independent detachment rear_bumper
+PASS actual deformed snapshot headlight_left
+PASS independent detachment headlight_left
+PASS actual deformed snapshot headlight_right
+PASS independent detachment headlight_right
+PASS actual deformed snapshot taillight_left
+PASS independent detachment taillight_left
+PASS actual deformed snapshot taillight_right
+PASS independent detachment taillight_right
+REPLAY { "changed": 0, "stable": 450188, "peak": 0.0 }
+PASS deterministic cumulative replay
+PASS exact original vertices after repair
+PASS original mesh resource restored
+PASS original mesh resource restored
+PASS original mesh resource restored
+PASS original mesh resource restored
+PASS original mesh resource restored
+PASS original mesh resource restored
+PASS original mesh resource restored
+PASS original mesh resource restored
+PASS repair reattaches front_bumper
+PASS repair reattaches rear_bumper
+PASS repair reattaches headlight_left
+PASS repair reattaches headlight_right
+PASS repair reattaches taillight_left
+PASS repair reattaches taillight_right
+V08_MESH_DAMAGE_QC_OK

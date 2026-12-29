@@ -1,0 +1,9 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+SETUP 105ms entries 2
+FRONT true count=89905 peak=0.42751169204712 time=387ms
+LOCAL changed 89905 stable 360283 peak 0.42751169204712
+REPLAY IDENTICAL
+RESET EXACT
+SIDE 158190 peak=0.27444708347321 time=441ms
+MESH_DAMAGE_QC_OK

@@ -1,0 +1,31 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.0.7-2+deb13u1 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 19.1.7, 256 bits)
+
+PASS carry engine
+PASS fit engine
+PASS tighten engine
+PASS carry radiator
+PASS fit radiator
+PASS tighten radiator
+PASS carry battery
+PASS fit battery
+PASS tighten battery
+PASS carry wheel
+PASS fit wheel
+PASS tighten wheel
+PASS pour oil
+PASS pour cool
+PASS pour fuel
+SNOW_DEPTH_CAPTURE 01-snow-depth-before.png error=0
+SNOW_DEPTH_SAMPLE (63.93116, -1.273989, -37.80942) before=0.06554870668015 after=0.02120103375694 compression=0.86124267766194
+SNOW_DEPTH_SAMPLE (63.466, -1.35096, -39.50559) before=0.0615107593303 after=0.01168899111119 compression=0.9419317164762
+SNOW_DEPTH_SAMPLE (66.53436, -1.22501, -38.52484) before=0.06814463797036 after=0.05360485706797 compression=0.33582012836238
+SNOW_DEPTH_SAMPLE (66.06919, -1.304242, -40.22101) before=0.06978776427286 after=0.05512115248371 compression=0.30702710714121
+SNOW_DEPTH_ROUTE distance=19.2925197184086 way=171 contacts=35 actual_vehicle=(48.11654, -1.09315, -29.88708)
+SNOW_DEPTH_CAPTURE 02-snow-depth-after-same-camera.png error=0
+SNOW_DEPTH_CAPTURE 03-snow-depth-car-ruts.png error=0
+SNOW_DEPTH_MACRO point=(57.93143, -1.354017, -35.17321) compression=1.0 cpu=0.00518791390226 rendered=0.00518794077084
+SNOW_DEPTH_CAPTURE 04-snow-depth-macro-rut.png error=0
+SNOW DEPTH CAPTURE OK

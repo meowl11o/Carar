@@ -1,8 +1,8 @@
 config_version=5
 [application]
 config/name="My Spring Carar"
-config/description="Береговое, май 1998 года. Собери универсал и отвези первую почту на пристань."
-config/version="0.5"
+config/description="Береговое, апрель 1998 года. Собери универсал и отвези первую почту на пристань."
+config/version="0.8"
 run/main_scene="res://main.tscn"
 [display]
 window/size/viewport_width=1280

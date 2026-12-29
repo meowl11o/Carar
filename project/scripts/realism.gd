@@ -69,6 +69,7 @@ func terrain()->ShaderMaterial:
   m.set_shader_parameter(k+"_a",tex(src+"_albedo"));m.set_shader_parameter(k+"_n",tex(src+"_normal"))
  m.set_shader_parameter("road_mask",load("res://art/road_material_mask.png"))
  m.set_shader_parameter("landscape_mask",load("res://art/landscape_mask.png"))
+ m.set_shader_parameter("snow_mask",load("res://art/spring_snow_v7.png"));m.set_shader_parameter("snow_a",tex("snow_v7_albedo"));m.set_shader_parameter("snow_n",tex("snow_v7_normal"));m.set_shader_parameter("snow_ra",tex("snow_v7_rough_ao"))
  m.set_shader_parameter("forest_a",tex("forest_albedo"));m.set_shader_parameter("forest_n",tex("forest_normal"))
  ground_material=m;_configure_material(m);return m
 func hidden()->ShaderMaterial:
@@ -81,7 +82,7 @@ func scan_material(old:StandardMaterial3D,key:String,kind:String,scale:float,met
  var m=old.duplicate() as StandardMaterial3D
  m.resource_name=key+" • scan";m.albedo_color=tint_for(key)
  m.albedo_texture=tex(kind+"_albedo");m.normal_enabled=true;m.normal_texture=tex(kind+"_normal")
- m.normal_scale=.72 if key not in ["leather","seat","headliner","seatdark","carpet","wooddash"] else .4
+ m.normal_scale=.56 if key not in ["leather","seat","headliner","seatdark","carpet","wooddash"] else .32
  m.metallic=metal;m.roughness=rough
  var rt=tex(kind+"_rough")
  if rt:m.roughness_texture=rt;m.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED;m.roughness=1.
@@ -103,9 +104,13 @@ func improved(old:Material,modelname:String)->Material:
   m=terrain()
  elif isdistrict and k in ["asphalt","gravel","soil"]:m=hidden()
  elif modelname.ends_with("_impostor"):
-  var leaf=old.duplicate() as StandardMaterial3D;leaf.albedo_color=Color(.64,.70,.61,1.);leaf.roughness=.99;leaf.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR;leaf.alpha_scissor_threshold=.43;leaf.shading_mode=BaseMaterial3D.SHADING_MODE_PER_VERTEX;leaf.metallic_specular=.0;m=leaf
+  var leaf=old.duplicate() as StandardMaterial3D;leaf.albedo_color=Color(.74,.76,.76,1.);leaf.roughness=.99;leaf.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR;leaf.alpha_scissor_threshold=.43;leaf.shading_mode=BaseMaterial3D.SHADING_MODE_PER_VERTEX;leaf.metallic_specular=.0;m=leaf
+ elif k=="snow_drift07":
+  var snow=old.duplicate() as StandardMaterial3D;snow.albedo_color=Color("#dedfd9")
+  snow.albedo_texture=tex("snow_v7_albedo");snow.normal_enabled=true;snow.normal_texture=tex("snow_v7_normal");snow.normal_scale=.28
+  snow.roughness_texture=tex("snow_v7_rough_ao");snow.roughness_texture_channel=BaseMaterial3D.TEXTURE_CHANNEL_RED;snow.roughness=1.;snow.metallic_specular=.22;m=snow
  elif k=="fresh_blade":
-  var wind=ShaderMaterial.new();wind.shader=load("res://art/v04_grass_wind.gdshader");m=wind
+  var wind=ShaderMaterial.new();wind.shader=load("res://art/v04_grass_wind.gdshader");wind.set_shader_parameter("snow_mask",load("res://art/spring_snow_v7.png"));wind.set_shader_parameter("burial_strength",.43 if modelname=="reed" else 1.0);m=wind
  elif k.ends_with("04") and (k.find("branch")>=0 or k.find("leaf")>=0 or k.find("young")>=0) and old.albedo_texture!=null:
   var leaf=ShaderMaterial.new();leaf.shader=load("res://art/v04_leaf_wind.gdshader");leaf.set_shader_parameter("leaf",old.albedo_texture);leaf.set_shader_parameter("shade",.82 if modelname.ends_with("_far") else .94);leaf.set_shader_parameter("wind_strength",0.0 if modelname.ends_with("_far") else 1.0);m=leaf
  elif modelname in ["wagon","bonnet"] and k in ["paint","paint2","ivory"]:
@@ -129,7 +134,7 @@ func improved(old:Material,modelname:String)->Material:
  elif modelname in ["wagon","steering","column"] and k in ["seat","seatpanel","leather","seatdark","headliner","carpet","softdash","plastic","wooddash"]:
   var skin={"seat":"carleather","seatpanel":"carcloth","leather":"carleather","seatdark":"carleatherdark","headliner":"carheadliner","carpet":"carpetfine","softdash":"carvinyl","plastic":"carvinyl","wooddash":"carwalnut"}
   var tile={"seat":4.5,"seatpanel":6.0,"leather":4.5,"seatdark":5.0,"headliner":6.0,"carpet":5.0,"softdash":4.0,"plastic":4.0,"wooddash":2.0}
-  var pm=scan_material(old,k,skin[k],tile[k]);pm.albedo_color=Color.WHITE;pm.normal_scale=.30 if k in ["leather","seat","seatdark","wooddash"] else .48;pm.metallic_specular=.38;m=pm
+  var pm=scan_material(old,k,skin[k],tile[k]);pm.albedo_color=Color.WHITE;pm.normal_scale=.23 if k in ["leather","seat","seatdark","wooddash"] else .36;pm.metallic_specular=.38;m=pm
  elif k in ["seat","seatpanel","leather","seatdark"]:m=scan_material(old,k,"leather",5.)
  elif k=="wooddash":m=scan_material(old,k,"dashwood",2.8,.02,.42)
  elif modelname=="wheel" and k in ["rubber","tyretread"]:
@@ -138,7 +143,7 @@ func improved(old:Material,modelname:String)->Material:
  elif modelname in ["wagon","bonnet","wheel","column","steering","engine","radiator","battery"] and k in ["chrome","al","rim","hub","bolthead","gunmetal","enginecast","iron","black","plastic","softdash","rubber","tyretread","seal","headliner","carpet","mirrorglass"]:
   var mm=old.duplicate() as StandardMaterial3D;mm.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
   if k in ["chrome","al","rim","hub","bolthead","mirrorglass"]:
-   mm.metallic=.95 if k=="mirrorglass" else (.87 if k=="chrome" else .72);mm.roughness=.12 if k=="mirrorglass" else (.24 if k=="chrome" else .36);mm.metallic_specular=.53
+   mm.metallic=.95 if k=="mirrorglass" else (.87 if k=="chrome" else .72);mm.roughness=.12 if k=="mirrorglass" else (.29 if k=="chrome" else .38);mm.metallic_specular=.53
    mm.albedo_color=Color("#b1b8b2") if k=="chrome" else mm.albedo_color.darkened(.075)
    if k=="chrome":
     mm.normal_texture=tex("micro_normal");mm.normal_enabled=true;mm.normal_scale=.06
@@ -150,6 +155,7 @@ func improved(old:Material,modelname:String)->Material:
  elif isdistrict and k=="darkglass":
   var mm=old.duplicate() as StandardMaterial3D;mm.albedo_color=Color("#32403e");mm.roughness=.27;mm.metallic=.22;m=mm
  if m==null:m=old
+ m=preload("res://scripts/spring_architecture.gd").wrap(m,old,k,isdistrict)
  _configure_material(m);mats[id]=m;return m
 func process_node(n:Node,k:String):
  if n is MeshInstance3D and n.mesh!=null:

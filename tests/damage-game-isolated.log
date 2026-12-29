@@ -1,0 +1,29 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS carry engine
+PASS fit engine
+PASS tighten engine
+PASS carry radiator
+PASS fit radiator
+PASS tighten radiator
+PASS carry battery
+PASS fit battery
+PASS tighten battery
+PASS carry wheel
+PASS fit wheel
+PASS tighten wheel
+PASS pour oil
+PASS pour cool
+PASS pour fuel
+INTEGRATED CRASH impulse=23.8314154052734 events=1 point=(0.897532, 1.451527, -2.015953) severity=1.0 vertices=91593 hood=true
+PASS real high-speed impact in actual game
+PASS collision modifies real wagon mesh locally
+PASS collision changes functional engine and cooling
+PASS bonnet becomes real physical debris and engine remains accessible
+PASS save with actual deformation and detached bonnet
+PASS load damage-enabled v1 save
+PASS exact dent replay, detached panel and health restored from save
+PASS existing mechanical wheel detaches into real physics pickup
+PASS workshop charges 24 and reinstalls crash-lost wheel
+PASS workshop restores original local geometry and removes bonnet debris
+DAMAGE RESULT failures=0
