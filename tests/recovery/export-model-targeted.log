@@ -1,0 +1,47 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS physical two-way asphalt traffic route and car collision
+PASS traffic Off/4/7/10 independent setting
+PASS graphic preset preserves traffic density
+PASS autonomous AI physically drives asphalt route
+TRAFFIC actual player collision health=56.91068762182 npc=0.7233104876709 vertices=2777 fragments=1 count=1
+PASS real player vs NPC collision damages both
+PASS NPC body vertices physically deform
+PASS NPC retains real collision momentum
+PASS variant 0 uses matching physical chassis bounds
+PASS variant 1 uses matching physical chassis bounds
+PASS variant 2 uses matching physical chassis bounds
+PASS traffic pool contains sedan wagon and hatchback
+PASS moving NPC impacts stationary car and transfers momentum
+TRAFFIC actual NPC-NPC 0.69/0.69 meshes 2745/2953
+PASS real NPC vs NPC contact deforms both
+PASS two independent deformation meshes
+PASS traffic off removes visible and collision-active cars
+PASS pooled traffic car repairs before reuse
+PASS R repair removes player damage after traffic
+PASS reset clears stale steering
+STRAIGHT real asphalt heading=-1 distance=12.1894302368164 lateral=-0.00742345675826 yaw_deg=0.0 steer=0.0
+PASS no artificial steering pull with neutral input, intact asphalt
+PASS reset clears stale steering
+STRAIGHT real asphalt heading=1 distance=12.2579498291016 lateral=0.00644928170368 yaw_deg=0.0 steer=0.0
+PASS no artificial steering pull with neutral input, intact asphalt
+PASS focus-loss clears stale physical steering input
+CLOCK changes=360 direction delta min=0.00004786688078 max=0.00004793582048 hour=0.05500000000002
+PASS smooth light and time cross midnight in render frames
+PASS clock freezes while paused and map open
+PASS continuous day/night wrap
+PASS arcade begins in orbit
+PASS free 360 degree mouse orbit
+PASS mouse moves camera to opposite side
+PASS orbit upper pitch limit
+PASS orbit lower pitch limit
+PASS mouse wheel minimum zoom
+PASS mouse wheel maximum zoom
+PASS H restores default orbit
+PASS C switches to cabin camera
+PASS C returns to remembered orbit
+PASS camera retracts at real traffic obstacle
+PASS camera smooth extension after obstacle cleared
+PASS arcade R resets orbit to safe respawn
+PASS F exits and resets orbit
+RESULT V10 failures=0

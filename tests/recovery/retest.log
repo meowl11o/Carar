@@ -1,0 +1,10 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS reset clears stale steering
+STRAIGHT real asphalt heading=-1 distance=12.1894302368164 lateral=-0.00742345675826 yaw_deg=0.0 steer=0.0
+PASS no artificial steering pull with neutral input, intact asphalt
+PASS reset clears stale steering
+STRAIGHT real asphalt heading=1 distance=12.2579498291016 lateral=0.00644928170368 yaw_deg=0.0 steer=0.0
+PASS no artificial steering pull with neutral input, intact asphalt
+PASS focus-loss clears stale physical steering input
+RESULT failures=0

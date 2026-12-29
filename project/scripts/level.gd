@@ -1,4 +1,5 @@
 extends Node3D
+const SOLAR_CLOCK=preload("res://scripts/solar_clock.gd")
 const REAL=preload("res://scripts/realism.gd")
 const TREE_COLLISIONS=preload("res://scripts/tree_collision.gd")
 var tree_collisions
@@ -139,6 +140,7 @@ func _ready():
  env=Environment.new()
  env.background_mode=Environment.BG_SKY
  var sky=Sky.new()
+ sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
  sky.radiance_size=Sky.RADIANCE_SIZE_256 if high_renderer else Sky.RADIANCE_SIZE_128
  sky_mat=ShaderMaterial.new();sky_mat.shader=load("res://art/sky_real.gdshader")
  sky_mat.set_shader_parameter("panorama",realistic.panorama())
@@ -244,9 +246,10 @@ func _process(delta):
   refresh_reflection(main);reflection_clock=reflection_interval
   reflection_active=true
   water_material.set_shader_parameter("has_planar",1.0)
+func solar_phase(hour:float)->float:return SOLAR_CLOCK.phase(hour)
 func update_light(hour:float):
- var a=(hour-6.0)*PI/13.7;var elev=sin(a) # April sunrise 06:00, sunset 19:42
- var sd=Vector3(-cos(a)*.95,elev*.92,-.42).normalized()
+ var a=solar_phase(hour);var elev=sin(a)
+ var sd=SOLAR_CLOCK.direction(hour)
  var b=smoothstep(-.10,.45,elev);var sunon=smoothstep(-.055,.27,elev)
  sun.look_at_from_position(Vector3.ZERO,-sd,Vector3.UP)
  sun.light_color=Color("#ffb67a").lerp(Color("#f7f0e2"),smoothstep(.17,.72,elev))

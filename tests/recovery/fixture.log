@@ -1,0 +1,11 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS route length
+distance 16.2499237060547
+PASS autonomous route movement
+HP 81.0991554260254 NPC 0.81274952728271 impulse (10.58447, 0.0, 0.0)
+PASS moving NPC hits parked player
+NPC pair 0.72811984893799 0.72811984893799
+PASS NPC vs NPC damage both
+PASS off clears pool collision
+RECOVERY TRAFFIC FAILURES 0

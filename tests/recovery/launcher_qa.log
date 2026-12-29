@@ -1,0 +1,25 @@
+PASS mode=0 case=0
+PASS mode=0 case=1
+PASS mode=0 case=2
+PASS mode=0 case=3
+PASS mode=0 case=4
+PASS mode=0 case=5
+PASS mode=0 case=6
+PASS mode=0 case=7
+PASS mode=1 case=0
+PASS mode=1 case=1
+PASS mode=1 case=2
+PASS mode=1 case=3
+PASS mode=1 case=4
+PASS mode=1 case=5
+PASS mode=1 case=6
+PASS mode=1 case=7
+PASS mode=2 case=0
+PASS mode=2 case=1
+PASS mode=2 case=2
+PASS mode=2 case=3
+PASS mode=2 case=4
+PASS mode=2 case=5
+PASS mode=2 case=6
+PASS mode=2 case=7
+24/24 actual PE machine-code mock WinAPI cases PASS (not Windows)

@@ -1,0 +1,28 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+DAMAGE_V10 PASS original wheel GLB breakaway nodes registered
+DAMAGE_V10 PASS original glass shader found, instance material
+ARCADE_IMPACT event=1 zone=front severity=1.0 impulse=23.7839077758789 collider=QA_wheel_fr contact=(58.27351, -1.351495, -37.81512)
+WHEEL_HIT wheel_fr (0.631968, 0.178778, -2.03727) -> ["front_bumper", "headlight_right", "wheel_fr"]
+DAMAGE_V10 PASS real collision wheel_fr
+DAMAGE_V10 PASS physical hidden originals and loose body wheel_fr
+ARCADE_IMPACT event=2 zone=rear severity=1.0 impulse=23.5612121582031 collider=QA_wheel_rr contact=(71.38729, 0.224052, -41.41912)
+WHEEL_HIT wheel_rr (0.534903, 1.162025, 2.168297) -> ["front_bumper", "headlight_right", "wheel_fr", "rear_bumper", "taillight_right", "wheel_rr"]
+DAMAGE_V10 PASS real collision wheel_rr
+DAMAGE_V10 PASS physical hidden originals and loose body wheel_rr
+ARCADE_IMPACT event=3 zone=rear severity=1.0 impulse=23.6407055664063 collider=QA_wheel_rl contact=(71.73425, 0.311631, -40.15663)
+WHEEL_HIT wheel_rl (-0.535307, 1.712804, 2.056793) -> ["front_bumper", "headlight_right", "wheel_fr", "rear_bumper", "taillight_right", "wheel_rr", "taillight_left", "wheel_rl"]
+DAMAGE_V10 PASS real collision wheel_rl
+DAMAGE_V10 PASS physical hidden originals and loose body wheel_rl
+DAMAGE_V10 PASS accumulated three wheel losses
+DAMAGE_V10 PASS missing wheels produce no contact
+DAMAGE_V10 PASS front and rear glass damage
+DAMAGE_V10 PASS actual runtime shader uniforms
+DAMAGE_V10 PASS damage/corner state restore
+DAMAGE_V10 PASS repair clears wheels debris and damage
+DAMAGE_V10 PASS restored wheel_fr
+DAMAGE_V10 PASS restored wheel_rl
+DAMAGE_V10 PASS restored wheel_rr
+DAMAGE_V10 PASS light and glass restore
+DAMAGE_V10 PASS legacy schema safe defaults
+DAMAGE_V10_RESULT 19/19 failures=0

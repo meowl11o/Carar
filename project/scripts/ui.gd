@@ -112,7 +112,7 @@ func showmenu(initial):
  btn(page,"Настройки графики",Vector2(38,yy),Vector2(253,39),func():showgraphics(initial))
  btn(page,"Звук: "+("выкл" if game.muted else "вкл"),Vector2(302,yy),Vector2(148,39),func():game.toggle_mute();showmenu(initial))
  btn(page,"Выход",Vector2(38,yy+48),Vector2(412,37),func():game.quit_game())
- txt(page,"БЕРЕГОВОЙ АВТОКЛУБ     •     0.8",Vector2(38,665),Vector2(415,27),13,MINT,true)
+ txt(page,"БЕРЕГОВОЙ АВТОКЛУБ     •     1.0",Vector2(38,665),Vector2(415,27),13,MINT,true)
 func showgraphics(initial=true):
  if settings_open:return
  settings_initial=initial;settings_open=true;cover.visible=true;hud.visible=false;mapwin.visible=false
@@ -154,8 +154,8 @@ func tick(dt):
  if game.driving and not top_toast:anchored(toast,Vector2(.5,0),Vector2(-600,10))
  elif not game.driving and top_toast:anchored(toast,Vector2(.5,1),Vector2(-600,-159))
  var mt="WASD ходить    E взаимодействие    ЛКМ ключ    T инструмент    G положить    Tab журнал    Esc пауза"
- if game.driving:mt="W/S газ и тормоз / реверс    A/D руль    Space ручник    Мышь обзор    C камера    I зажигание / L фары    F выйти    Tab карта"
- if game.arcade_mode:mt="W/S газ и тормоз / реверс    A/D руль    Space ручник    C камера    R рестарт    F выйти    Tab карта" if game.driving else "WASD ходить    F сесть за руль    R рестарт машины    Tab карта    Esc пауза"
+ if game.driving:mt="W/S газ и тормоз / реверс    A/D руль    Space ручник    Мышь обзор    H сброс    C камера    I зажигание / L фары    F выйти    Tab карта"
+ if game.arcade_mode:mt="W/S газ и тормоз / реверс    A/D руль    Space ручник    Мышь обзор    Колесо зум    H сброс    C камера    R рестарт    F выйти    Tab карта" if game.driving else "WASD ходить    F сесть за руль    R рестарт машины    Tab карта    Esc пауза"
  footer.text=mt
  driving.text=""
  if game.driving:

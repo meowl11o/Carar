@@ -1,0 +1,3 @@
+64ad49ed6ac2b52250246dff4ac26537433e24fe74ce3601cd7011a7c24caa5a  bin/MySpringCarar-DirectX12.exe
+fbb50a51a5df66d2797d4e26702f913b8271ba0e5b192ae45b1ed88428497dff  bin/MySpringCarar-OpenGL.exe
+5399dde03e92b7248999906d75f244545c51c1de8f0dd428b1af2c62435f5b27  bin/MySpringCarar-Vulkan.exe

@@ -25,7 +25,7 @@ func setup(g):
  else:apply()
 func _defaults()->Dictionary:
  var d=_preset("high")
- d["vsync"]=true;d["fps"]=60;d["window_mode"]=0;d["resolution"]="1280x720"
+ d["traffic"]=0 if game.state_test else 2;d["vsync"]=true;d["fps"]=60;d["window_mode"]=0;d["resolution"]="1280x720"
  return d
 func _preset(name:String)->Dictionary:
  var d={"preset":name,"msaa":2 if high_renderer else 1,"screen_aa":0,"taa":false,"scale":1.0,"shadows":2,"effects":2,"reflection":2,"mirror":2,"foliage":2,"filter":4,"blur":1,"grade":1,"beam":2}
@@ -40,10 +40,16 @@ func _preset(name:String)->Dictionary:
    d.merge({"msaa":3 if high_renderer else 2,"screen_aa":2 if high_renderer else 0,"scale":1.0,"shadows":3,"effects":3,"reflection":3,"mirror":3,"foliage":3,"filter":4,"blur":2,"grade":1,"beam":3},true)
  return d
 func renderer_name()->String:
- return "Forward+ (Vulkan)" if high_renderer else "Compatibility (OpenGL)"
+ var actual=RenderingServer.get_current_rendering_driver_name()
+ var method=RenderingServer.get_current_rendering_method()
+ var desired=OS.get_environment("CARAR_REQUESTED_RENDERER")
+ var name="Forward+" if method=="forward_plus" else "Compatibility" if method=="gl_compatibility" else method
+ var result=name+" ("+actual+")"
+ if not desired.is_empty() and desired.to_lower()!=actual.to_lower():result+=" · fallback"
+ return result
 func supports(key:String)->bool:
  if key in ["effects","screen_aa","taa"]:return high_renderer
- if key in ["preset","msaa","scale","shadows","reflection","mirror","foliage","filter","vsync","fps","window_mode","resolution","blur","grade","beam"]:return true
+ if key in ["traffic","preset","msaa","scale","shadows","reflection","mirror","foliage","filter","vsync","fps","window_mode","resolution","blur","grade","beam"]:return true
  return false
 func _entries(values:Array, labels:Array)->Array:
  var a=[]
@@ -52,6 +58,7 @@ func _entries(values:Array, labels:Array)->Array:
 func options(key:String)->Array:
  if not supports(key):return []
  match key:
+  "traffic":return _entries([0,1,2,3],["Выкл.","Редкий (4)","Обычный (7)","Плотный (10)"])
   "preset":return _entries(["low","medium","high","ultra","custom"],["Низкие","Средние","Высокие","Ультра","Свои"])
   "msaa":return _entries([0,1,2,3],["Выкл.","2×","4×","8× (если поддерживает GPU)"])
   "screen_aa":return _entries([0,1,2],["Выкл.","FXAA","SMAA"])
@@ -130,6 +137,7 @@ func apply():
  if _last_mirror!=r:
   if game.has_method("apply_mirror_settings"):game.apply_mirror_settings(mirror_quality,mirror_width,mirror_interval)
   _last_mirror=r
+ if game.has_method("set_traffic_density"):game.set_traffic_density(int(data.traffic))
  Engine.max_fps=int(data.fps)
  # Automation captures and regression tests must retain the CLI resolution and
  # never become fullscreen or VSync-block the physics tests.
@@ -146,7 +154,8 @@ func apply():
 func save_settings()->bool:
  var c=ConfigFile.new()
  for k in data:
-  c.set_value("graphics",k,data[k])
+  if k=="traffic":c.set_value("traffic","density",data[k])
+  else:c.set_value("graphics",k,data[k])
  return c.save(config_path)==OK
 func load_settings()->bool:
  var c=ConfigFile.new()
@@ -154,7 +163,7 @@ func load_settings()->bool:
  var d=_defaults()
  # Keep unsupported preferences from older/different renderers from activating.
  for k in d:
-  var v=c.get_value("graphics",k,d[k])
+  var v=c.get_value("traffic","density",d[k]) if k=="traffic" else c.get_value("graphics",k,d[k])
   if _valid(k,v):d[k]=v
  if not high_renderer:d["screen_aa"]=0;d["taa"]=false;d["effects"]=0
  if d.taa:d.msaa=0;d.screen_aa=0

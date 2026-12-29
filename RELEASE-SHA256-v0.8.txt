@@ -1,0 +1,4 @@
+713266ece1989cbfabd077d9c4ebf1e5ef50b620d4f4182f01a8a218116e9527  My-Spring-Carar-v0.8-Godot-source.zip
+1fd3baea7ef0752329d31d0de04d000901ca85a3163f9b3417bd7e3a294b4fb3  My-Spring-Carar-v0.8-linux-x64.zip
+411a46f7c0a71207a769a7a92d26b8bb281055f8d9111f1e57a94613144ec3b6  My-Spring-Carar-v0.8-screenshots.zip
+d67bcc2606b56270d07bd46f964290fec43b461ab61ba7fad95fb58e18222190  My-Spring-Carar-v0.8-windows-x64.zip

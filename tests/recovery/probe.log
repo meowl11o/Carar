@@ -1,0 +1,15 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+VARIANT 0 panels=75 body triangles=17912 collision=(1.66, 1.345, 4.14) roof=(0.0, 1.29, 0.03)
+VARIANT 1 panels=81 body triangles=18920 collision=(1.66, 1.42, 4.14) roof=(0.0, 1.365, 0.395)
+VARIANT 2 panels=81 body triangles=18920 collision=(1.66, 1.38, 4.14) roof=(0.0, 1.325, 0.21)
+{ "zone": "front", "severity": 0.95, "detached": ["hood", "front_bumper", "front_lamp_left", "front_lamp_right"], "integrity": 0.7055, "vertices": 3827, "shift": 0.35846787691116 }
+{ "zone": "rear", "severity": 0.95, "detached": ["trunk", "rear_bumper", "rear_lamp_left", "rear_lamp_right"], "integrity": 0.411, "vertices": 3232, "shift": 0.35226133465767 }
+{ "zone": "left", "severity": 0.95, "detached": ["left_front_door", "left_rear_door"], "integrity": 0.1165, "vertices": 3263, "shift": 0.33930665254593 }
+{ "zone": "front", "severity": 0.95, "detached": ["hood", "front_bumper", "front_lamp_left", "front_lamp_right"], "integrity": 0.7055, "vertices": 3793, "shift": 0.35846787691116 }
+{ "zone": "rear", "severity": 0.95, "detached": ["trunk", "rear_bumper", "rear_lamp_left", "rear_lamp_right"], "integrity": 0.411, "vertices": 4579, "shift": 0.35226133465767 }
+{ "zone": "left", "severity": 0.95, "detached": ["left_front_door", "left_rear_door"], "integrity": 0.1165, "vertices": 3050, "shift": 0.33930665254593 }
+{ "zone": "front", "severity": 0.95, "detached": ["hood", "front_bumper", "front_lamp_left", "front_lamp_right"], "integrity": 0.7055, "vertices": 3801, "shift": 0.35846787691116 }
+{ "zone": "rear", "severity": 0.95, "detached": ["trunk", "rear_bumper", "rear_lamp_left", "rear_lamp_right"], "integrity": 0.411, "vertices": 4107, "shift": 0.35226133465767 }
+{ "zone": "left", "severity": 0.95, "detached": ["left_front_door", "left_rear_door"], "integrity": 0.1165, "vertices": 3335, "shift": 0.33930665254593 }
+PASS: all 3 variants deformation, detach, unique geometry, reset

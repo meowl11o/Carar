@@ -33,7 +33,7 @@ void sky(){
  float cloud_warmth=pow(max(0.,dot(rd,normalize(sun_dir))),9.);
  vec3 evening=mix(base*.58,base*sunset*1.12,haze*.72+cloud_warmth*.22);
  vec3 noct=vec3(.0035,.0068,.018)*(1.+haze*.7);
- float stars=step(.99975,hash(floor(uv*vec2(2400.,1200.))))*smoothstep(.15,.55,rd.y);
+ float stars=step(.99975,hash(floor(vec2(fract(uv.x),uv.y)*vec2(2400.,1200.))))*smoothstep(.15,.55,rd.y);
  noct+=vec3(.18,.22,.30)*stars*night_amount;
  vec3 c=mix(noct,mix(evening,base,daylight),clamp(daylight*.97+(1.-night_amount)*.06,0.,1.));
  float disc=smoothstep(.99982,.99997,dot(rd,normalize(sun_dir)))*(1.-night_amount);

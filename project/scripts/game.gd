@@ -1,4 +1,5 @@
 extends Node3D
+const SCENE_CLOCK=preload("res://scripts/solar_clock.gd")
 const LV=preload("res://scripts/level.gd")
 const UI=preload("res://scripts/ui.gd")
 const GRAPHICS=preload("res://scripts/graphics.gd")
@@ -14,6 +15,8 @@ const SIZE={"engine":Vector3(.62,.44,.60),"radiator":Vector3(.56,.39,.1),"batter
 var level
 var ui
 var graphics
+var traffic
+var traffic_parked_motion=Vector3.ZERO
 var spring_fx
 var wheel_spray
 var headlight_mode:int=0 # 0 auto, 1 manual on, 2 manual off
@@ -28,6 +31,7 @@ var bonnet:Node3D
 var drive_camera:Camera3D
 var cap=Vector2.ZERO
 var cab_look=Vector2.ZERO
+var orbit=preload("res://scripts/orbit_camera.gd").new()
 var contact_shadow:MeshInstance3D
 var contact_strength=1.
 var steering_visual:Node3D
@@ -71,6 +75,7 @@ var crash_debris_age:Dictionary={}
 const DEBRIS_TTL=150.
 
 var steering=0.
+var _steering_damage_warned:bool=false
 var fuel=0.
 var oil=0.
 var coolant=0.
@@ -88,7 +93,6 @@ var last_floor=0.
 var tyre_angle=0.
 var road=.85
 var sample_t=0.
-var ticklight=0.
 var timer_save=0.
 var impact_t=0.
 var menu_t=0.
@@ -112,9 +116,9 @@ func mat(col):
  var m=StandardMaterial3D.new();m.albedo_color=col;return m
 func _ready():
  debug_flags=OS.get_cmdline_user_args()
- if "--selftest" in debug_flags or "--capture" in debug_flags or "--compat-save-test" in debug_flags or "--bench-graphics" in debug_flags or "--capture-aa" in debug_flags or "--capture-shimmer" in debug_flags or "--capture-crash" in debug_flags or "--compat-v06-damage-save" in debug_flags or "--compat-v07-snow-save" in debug_flags or "--capture-spring" in debug_flags or "--capture-snowcake" in debug_flags or "--capture-snow-depth" in debug_flags or "--capture-arcade" in debug_flags:savepath="user://spring_autotest_tmp.json";state_test=true
+ if "--selftest-v10-only" in debug_flags or "--capture-v10" in debug_flags or "--selftest" in debug_flags or "--capture" in debug_flags or "--compat-save-test" in debug_flags or "--bench-graphics" in debug_flags or "--capture-aa" in debug_flags or "--capture-shimmer" in debug_flags or "--capture-crash" in debug_flags or "--compat-v06-damage-save" in debug_flags or "--compat-v07-snow-save" in debug_flags or "--capture-spring" in debug_flags or "--capture-snowcake" in debug_flags or "--capture-snow-depth" in debug_flags or "--capture-arcade" in debug_flags:savepath="user://spring_autotest_tmp.json";state_test=true
  level=LV.new();add_child(level)
- car=CharacterBody3D.new();car.name="Ladoga_04";add_child(car);car.floor_snap_length=.44;car.floor_max_angle=deg_to_rad(50);car.collision_layer=2;car.collision_mask=1
+ car=CharacterBody3D.new();car.name="Ladoga_04";add_child(car);car.floor_snap_length=.44;car.floor_max_angle=deg_to_rad(50);car.collision_layer=2;car.collision_mask=1|16
  collision(car,bbox(Vector3(1.70,1.38,4.06)),Vector3(0,.685,0))
  visual=Node3D.new();car.add_child(visual);visual.position.y=-.035;wagon_model=obj("wagon");visual.add_child(wagon_model) # visual tyre contact correction, collision body/fit positions untouched
  contact_shadow=MeshInstance3D.new();var sh=PlaneMesh.new();sh.size=Vector2(2.40,4.72);sh.subdivide_width=12;sh.subdivide_depth=24;contact_shadow.mesh=sh;add_child(contact_shadow)
@@ -138,6 +142,7 @@ func _ready():
  damage_mesh=preload("res://scripts/mesh_damage.gd").new();damage_mesh.setup(visual,wagon_model,bonnet);damage.attach_mesh(damage_mesh)
  for loc in [Vector3(.88,.396,-1.34),Vector3(-.88,.396,1.36),Vector3(.88,.396,1.36)]:
   var wr=obj("wheel");visual.add_child(wr);wr.position=loc;wheels.append(wr)
+  damage_mesh.register_breakaway(["wheel_fr","wheel_rl","wheel_rr"][wheels.size()-1],wr)
  drive_camera=Camera3D.new();add_child(drive_camera);drive_camera.near=.04;drive_camera.fov=73
  cam=Camera3D.new();add_child(cam);cam.fov=54;cam.far=580
  player=CharacterBody3D.new();player.name="OnFoot";add_child(player);player.collision_layer=4;player.collision_mask=1|2
@@ -151,7 +156,9 @@ func _ready():
  var mm=mat(Color("#ffbf55"));mm.emission_enabled=true;mm.emission=Color("#ffb447");mm.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;mm.no_depth_test=false;marker.material_override=mm;marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF;add_child(marker);marker.visible=false
  make_audio()
  spring_fx=preload("res://scripts/spring_effects.gd").new();add_child(spring_fx);spring_fx.setup(self)
+ traffic=preload("res://scripts/traffic_manager.gd").new();add_child(traffic);traffic.setup(self)
  graphics=GRAPHICS.new();graphics.setup(self)
+ if graphics.has_method("apply_traffic"):graphics.apply_traffic()
  wheel_spray=preload("res://scripts/wheel_spray.gd").new();wheel_spray.setup(self)
  ui=UI.new();add_child(ui);ui.setup(self)
  reset_state();cam.make_current();menu_camera();ui.showmenu(true)
@@ -181,6 +188,9 @@ func set_parent(body:Node3D,par:Node3D,p:Vector3):
  if body.get_parent()!=par:body.reparent(par,false)
  body.transform=Transform3D(Basis.IDENTITY,p)
 func reset_state():
+ traffic_parked_motion=Vector3.ZERO
+ if traffic!=null:traffic.reset()
+ orbit.reset()
  headlight_mode=0
  level.snow_tracks.clear()
  level.snow_depth.clear()
@@ -262,10 +272,16 @@ func _process(dt):
  if not started:menu_t+=dt;menu_camera();update_contact_shadow();return
  if paused:return
  if mapmode:ui.map.queue_redraw();return
+ advance_scene_clock(dt)
  if not driving:update_focus()
+ elif not in_cab:place_drive_cam(dt)
  tool_visual.visible=tool and not driving and held==""
  update_contact_shadow()
  ui.tick(dt)
+func advance_scene_clock(dt:float)->void:
+ if not started or paused or mapmode:return
+ hour=SCENE_CLOCK.advance(hour,dt)
+ level.update_light(hour)
 func _unhandled_input(e):
  if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE and ui!=null and ui.graphics_visible():
   ui.close_graphics();get_viewport().set_input_as_handled();return
@@ -294,7 +310,9 @@ func _unhandled_input(e):
      headlight_mode=(headlight_mode+1)%3
      ui.say(["Фары: автоматический режим","Фары: включены","Фары: выключены"][headlight_mode])
    KEY_C:
-    if driving:in_cab=not in_cab;cab_look=Vector2.ZERO;place_drive_cam(1.)
+    if driving:in_cab=not in_cab;cab_look=Vector2.ZERO;orbit.initialized=false;place_drive_cam(1.)
+   KEY_H,KEY_HOME:
+    if driving and not in_cab:orbit.reset();place_drive_cam(1.)
    KEY_R:
     if arcade_mode:restart_arcade()
    KEY_T:
@@ -316,14 +334,18 @@ func _unhandled_input(e):
   player.rotation.y-=e.relative.x*.0024;pivot.rotation.x=clampf(pivot.rotation.x-e.relative.y*.00235,-1.40,1.35)
  if e is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED and driving and in_cab:
   cab_look.x=clampf(cab_look.x-e.relative.x*.0022,-1.34,1.34);cab_look.y=clampf(cab_look.y-e.relative.y*.0022,-.92,.58)
+ if driving and not in_cab and (Input.mouse_mode==Input.MOUSE_MODE_CAPTURED or (state_test and DisplayServer.get_name()=="headless")):
+  if e is InputEventMouseMotion:orbit.mouse_motion(e.relative)
+  if e is InputEventMouseButton and e.pressed:
+   if e.button_index==MOUSE_BUTTON_WHEEL_UP:orbit.zoom(-1.)
+   if e.button_index==MOUSE_BUTTON_WHEEL_DOWN:orbit.zoom(1.)
  if e is InputEventMouseButton and e.pressed and not driving:
   if e.button_index==MOUSE_BUTTON_LEFT and tool:act()
 func _physics_process(dt):
  if not started or paused or mapmode:return
  tick_crash_debris(dt)
  level.snow_tracks.tick(dt)
- hour=fmod(hour+dt*.019,24.);ticklight+=dt;timer_save+=dt;impact_t=maxf(0,impact_t-dt)
- if ticklight>.35:level.update_light(hour);ticklight=0.
+ timer_save+=dt;impact_t=maxf(0,impact_t-dt)
  if timer_save>40 and not state_test and not arcade_mode:save_game();timer_save=0
  if driving:
   var gas=float(Input.is_physical_key_pressed(KEY_W))-float(Input.is_physical_key_pressed(KEY_S))
@@ -332,7 +354,7 @@ func _physics_process(dt):
   if restart_brake:
    arcade_reset_lock=maxf(0.,arcade_reset_lock-dt);gas=0.;turn=0.
   update_drive(dt,gas,turn,restart_brake or Input.is_physical_key_pressed(KEY_SPACE))
-  place_drive_cam(dt)
+  if in_cab:place_drive_cam(dt)
  else:
   if wheel_spray!=null:wheel_spray.idle_tick(dt)
   level.snow_depth.tick(dt,player.global_position)
@@ -343,9 +365,14 @@ func _physics_process(dt):
   player.velocity.y-=dt*16;player.move_and_slide()
   if player.position.y<-2.85 or abs(player.position.x)>195 or player.position.z>98 or player.position.z<-200:
    player.position=Vector3(-2,.4,-6.6);player.velocity=Vector3.ZERO;ui.say("Вернулся на тропу у гаража.")
-  if not car.is_on_floor():car.velocity.y-=18*dt;car.move_and_slide()
+  if traffic_parked_motion.length_squared()>.01:
+   car.velocity=traffic_parked_motion+Vector3.UP*(-1. if car.is_on_floor() else car.velocity.y-18.*dt)
+   car.move_and_slide()
+   traffic_parked_motion=Vector3(car.velocity.x,0.,car.velocity.z).move_toward(Vector3.ZERO,dt*3.)
+  elif not car.is_on_floor():car.velocity.y-=18*dt;car.move_and_slide()
  bonnet.rotation.x=lerpf(bonnet.rotation.x,1.08 if hood else 0.,minf(1,dt*9))
  animate_cabin(dt)
+ if traffic!=null:traffic.tick(dt)
 func partname(k):
  if k in contents and contents[k]<=0:return "Пустая канистра"
  return LABELS.get(k,k)
@@ -503,12 +530,12 @@ func missing()->String:
  return ""
 func enter_car():
  if held!="":ui.say("Сначала положи предмет или убери груз в багажник.");return
- driving=true;tool=false;in_cab=true;cab_look=Vector2.ZERO;marker.visible=false;player.collision_layer=0;player.collision_mask=0;drive_camera.make_current();place_drive_cam(1.)
+ orbit.reset();driving=true;tool=false;in_cab=true;cab_look=Vector2.ZERO;marker.visible=false;player.collision_layer=0;player.collision_mask=0;drive_camera.make_current();place_drive_cam(1.)
  ui.say("I: ключ зажигания. C: вид снаружи.");sound("thud")
 func exit_car():
  if wheel_spray!=null:wheel_spray.stop_all()
  if maxf(absf(speed),Vector2(vehicle.world_velocity.x,vehicle.world_velocity.z).length())>1.3:ui.say("Сначала остановись.");return
- driving=false;speed=0;player.collision_layer=4;player.collision_mask=3;player.position=car.to_global(Vector3(-1.58,.16,-.12));player.velocity=Vector3.ZERO;player.rotation.y=car.rotation.y-PI/2;pivot.rotation.x=-.10;eye.make_current();wheel_audio.stop();reset_vehicle_motion();sound("thud")
+ orbit.reset();driving=false;speed=0;player.collision_layer=4;player.collision_mask=3;player.position=car.to_global(Vector3(-1.58,.16,-.12));player.velocity=Vector3.ZERO;player.rotation.y=car.rotation.y-PI/2;pivot.rotation.x=-.10;eye.make_current();wheel_audio.stop();reset_vehicle_motion();sound("thud")
 func ignition():
  if running:running=false;motor.stop();ui.say("Зажигание выключено.");return
  var why=missing()
@@ -520,6 +547,11 @@ func gear():
  return str(clampi(int(abs(speed)/5.5)+1,1,4))
 func update_drive(dt,gas,turn,brake):
  vehicle.step(self,float(dt),float(gas),float(turn),bool(brake))
+ var steering_pull:float=absf(vehicle_damage_steering_pull())
+ if steering_pull<.004:_steering_damage_warned=false
+ elif not _steering_damage_warned and absf(float(turn))<.005 and absf(speed)>3.:
+  _steering_damage_warned=true
+  ui.say("Повреждено рулевое: машину уводит. R — ремонт." if arcade_mode else "Повреждено рулевое: машину уводит. Нужен ремонт в мастерской.")
  level.snow_tracks.deposit(vehicle.wheel_contacts,vehicle.world_velocity)
  level.snow_depth.deposit(vehicle.wheel_contacts,vehicle.world_velocity,dt)
  level.snow_depth.tick(dt,car.global_position)
@@ -546,10 +578,26 @@ func update_drive(dt,gas,turn,brake):
  if car.position.y<-2.35 or abs(car.position.x)>192 or car.position.z>96 or car.position.z<-196:recover();ui.say("Эвакуатор вернул машину в гараж.")
  elif absf(car.rotation.x)>1.10 or absf(car.rotation.z)>1.10 or (vehicle.airborne and absf(visual.rotation.z)>1.03):
   recover();ui.say("Машина перевернулась. Эвакуатор вернул её домой.")
+func vehicle_wheel_present(i:int)->bool:
+ return fixed.get("wheel",true) if i==0 else damage.wheel_present(i)
 func vehicle_damage_drive_factor()->float:return damage.drive_factor()
 func vehicle_damage_grip_factor()->float:return damage.grip_factor()
 func vehicle_damage_steering_factor()->float:return damage.steering_factor()
 func vehicle_damage_steering_pull()->float:return damage.pull_bias()
+func set_traffic_density(n:int)->void:
+ if traffic!=null:traffic.set_density(n)
+func traffic_player_impact(point:Vector3,direction:Vector3,closing:float,impulse:float,incoming:Vector3,post:Vector3)->void:
+ if driving:
+  vehicle.world_velocity=Vector3(post.x,vehicle.world_velocity.y,post.z)
+  car.velocity=vehicle.world_velocity
+  speed=post.dot(-car.global_basis.z)
+  vehicle.last_speed=speed;vehicle.last_position=car.global_position
+ else:traffic_parked_motion=Vector3(post.x,0.,post.z)
+ if impact_t<=0. and closing>3.8:
+  impact_t=1.;health=maxf(0.,health-closing*1.65)
+  var note=on_vehicle_impact(point,direction,closing,impulse,incoming,false)
+  sound("thud")
+  if ui!=null:ui.say("Столкновение! "+note+" · "+str(int(health))+"%")
 func on_vehicle_impact(point:Vector3,direction:Vector3,inward:float,impulse:float,incoming:Vector3,ground_impact=false)->String:
  return damage.impact(self,point,direction,inward,impulse,incoming,ground_impact)
 func detach_crash_wheel(incoming:Vector3,severity:float)->void:
@@ -584,7 +632,7 @@ func spawn_crash_part(part:String,pose:Variant=null)->RigidBody3D:
  var tr:Transform3D=visual.global_transform*fragment.transform
  if pose is Transform3D:tr=pose
  var b=RigidBody3D.new();b.name="Broken_"+part
- b.mass=7. if part.ends_with("bumper") else 1.8
+ b.mass=13. if part.begins_with("wheel_") else (7. if part.ends_with("bumper") else 1.8)
  b.collision_layer=8;b.collision_mask=1;b.continuous_cd=true
  add_child(b);b.global_transform=tr
  fragment.transform=Transform3D.IDENTITY;fragment.visible=true;b.add_child(fragment)
@@ -657,6 +705,8 @@ func animate_cabin(dt):
  var night=hour<6.55 or hour>18.35
  for i in lamps.size():
   var part="headlight_left" if i==0 else "headlight_right"
+  var light_factor=damage.light_factor(part)
+  lamps[i].light_energy=2.2*light_factor;lamps[i].spot_range=34.*lerpf(.52,1.,light_factor)
   lamps[i].visible=not damage.is_part_detached(part) and running and (headlight_mode==1 or (headlight_mode==0 and night))
  if spring_fx!=null:spring_fx.update_beams()
 func create_vehicle_mirror(side:int):
@@ -726,12 +776,9 @@ func place_drive_cam(dt):
  if in_cab:
   var b=Basis(Vector3.UP,cab_look.x)*Basis(Vector3.RIGHT,-.092+cab_look.y)
   drive_camera.global_transform=visual.global_transform*Transform3D(b,Vector3(-.405,1.36,.073));drive_camera.fov=69.
- else:
-  var at=car.to_global(Vector3(0,1.1,-.4));var dest=car.to_global(Vector3(0,2.65,5.75));dest.y=maxf(dest.y,level.ground_at(dest.x,dest.z)+1.)
-  var hit=get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at,dest,1))
-  if not hit.is_empty():dest=hit.position+(hit.normal as Vector3)*.21
-  drive_camera.position=drive_camera.position.lerp(dest,minf(1.,dt*7.5));drive_camera.look_at(at);drive_camera.fov=68
+ else:orbit.update(self,dt,dt>=.99)
 func recover():
+ orbit.reset()
  if arcade_mode:restart_arcade();return
  if wheel_spray!=null:wheel_spray.stop_all()
  if held!="":drop()
@@ -830,13 +877,29 @@ func quit_game():
  if started and not arcade_mode:save_game()
  shutdown()
 func _notification(what):
+ if what==NOTIFICATION_APPLICATION_FOCUS_OUT or what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+  # Release stale driving keys without altering momentum or damaged steering.
+  for code in [KEY_A,KEY_D,KEY_W,KEY_S,KEY_SPACE,KEY_SHIFT]:
+   var event:=InputEventKey.new()
+   event.physical_keycode=code;event.keycode=code;event.pressed=false
+   Input.parse_input_event(event)
+  Input.flush_buffered_events()
  if what==NOTIFICATION_WM_CLOSE_REQUEST and started and not arcade_mode:save_game()
 func _exit_tree():
  for p in [ambience,motor,wheel_audio,sfx]:
   if is_instance_valid(p):p.stop();p.stream=null
  sound_cache.clear()
 func testboot():
- if "--compat-v07-snow-save" in debug_flags:
+ if "--selftest-v10-only" in debug_flags:
+  var t=preload("res://scripts/tester.gd").new()
+  await preload("res://scripts/traffic_regression.gd").new().run(t,self)
+  await preload("res://scripts/straight_regression.gd").new().run(t,self)
+  await preload("res://scripts/clock_regression.gd").new().run(t,self)
+  await preload("res://scripts/orbit_regression.gd").new().run(t,self)
+  print("RESULT V10 failures=",t.failures)
+  await shutdown(0 if t.failures==0 else 1)
+ elif "--capture-v10" in debug_flags:await preload("res://scripts/v10_capture.gd").new().run(self)
+ elif "--compat-v07-snow-save" in debug_flags:
   var old_ok:bool=has_save() and load_game() and money==76 and jobs==1 and fixed.engine and fixed.wheel and not damage.has_damage()
   var coat:Dictionary=wheel_spray.get_coating_state()
   old_ok=old_ok and absf(float(coat.snow[0])-.1921585)<.001 and absf(float(coat.snow[3])-.1944707)<.001 and level.snow_depth.stamp.is_empty()

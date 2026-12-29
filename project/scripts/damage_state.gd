@@ -4,9 +4,14 @@ extends RefCounted
 ## fictitious soft-body force in newtons. Mesh dents are separate from collider.
 const ZONES=["front","rear","left","right","roof","underbody"]
 const MAX_EVENTS=256
-const BREAKAWAY=["front_bumper","rear_bumper","headlight_left","headlight_right","taillight_left","taillight_right"]
+const GLASS_ZONES=["front","rear","left","right"]
+const EXTRA_WHEELS=["wheel_fr","wheel_rl","wheel_rr"]
+const BREAKAWAY=["wheel_fr","wheel_rl","wheel_rr","front_bumper","rear_bumper","headlight_left","headlight_right","taillight_left","taillight_right"]
 const CORNERS=["fl","fr","rl","rr"]
-const BREAKAWAY_LABEL={"front_bumper":"передний бампер","rear_bumper":"задний бампер","headlight_left":"левая фара","headlight_right":"правая фара","taillight_left":"левый задний фонарь","taillight_right":"правый задний фонарь"}
+const BREAKAWAY_LABEL={"wheel_fr":"переднее правое колесо","wheel_rl":"заднее левое колесо","wheel_rr":"заднее правое колесо","front_bumper":"передний бампер","rear_bumper":"задний бампер","headlight_left":"левая фара","headlight_right":"правая фара","taillight_left":"левый задний фонарь","taillight_right":"правый задний фонарь"}
+var glass_damage:Dictionary={}
+var glass_centers:Dictionary={}
+var glass_peak:Dictionary={}
 var detached_parts:Dictionary={}
 var corners:Dictionary={}
 var part_stress:Dictionary={}
@@ -27,6 +32,9 @@ var mesh_controller=null
 func _init()->void:
  _clear_data()
 func _clear_data()->void:
+ glass_damage.clear();glass_centers.clear();glass_peak.clear()
+ for z in GLASS_ZONES:
+  glass_damage[z]=0.;glass_centers[z]=Vector2.ZERO;glass_peak[z]=0.
  zones={}
  for zone in ZONES:zones[zone]=0.
  detached_parts.clear();part_stress.clear();corners.clear()
@@ -42,12 +50,36 @@ func clear()->void:
  _reset_visual()
 func has_damage()->bool:
  return not events.is_empty() or not detached_parts.is_empty() or detached_wheel or detached_bonnet or engine_damage>.001 or steering_damage>.001 or suspension_damage>.001 or radiator_damage>.001
+func extra_wheel_losses()->int:
+ var n=0
+ for part in EXTRA_WHEELS:
+  if detached_parts.has(part):n+=1
+ return n
+func wheel_present(i:int)->bool:
+ if i==0:return not detached_wheel
+ return i>=1 and i<=3 and not detached_parts.has(EXTRA_WHEELS[i-1])
+func light_factor(part:String)->float:
+ if detached_parts.has(part):return 0.
+ return clampf(1.-float(part_stress.get(part,0.))*.9,.26,1.)
+func _sync_glass()->void:
+ if is_instance_valid(mesh_controller) and mesh_controller.has_method("set_glass_damage"):
+  mesh_controller.set_glass_damage(glass_damage,glass_centers)
+func _glass_hit(zone:String,point:Vector3,severity:float)->void:
+ var z=zone
+ if z=="roof":z="front" if point.z<0. else "rear"
+ if not z in GLASS_ZONES:return
+ var s=severity*(.82 if z=="front" or z=="rear" else .70)
+ glass_damage[z]=clampf(float(glass_damage[z])+s*(1.-float(glass_damage[z])*.23),0.,1.)
+ if s>=float(glass_peak[z]):
+  glass_peak[z]=s
+  glass_centers[z]=Vector2(clampf(point.x,-.55,.55) if z=="front" or z=="rear" else clampf(point.z,-.55,1.30),clampf(point.y,1.12,1.43))
+ _sync_glass()
 func drive_factor()->float:
- return clampf((1.-engine_damage*.74)*(1.-maxf(float(corners.rl),float(corners.rr))*.14)*(.27 if detached_wheel else 1.),.12,1.)
+ return clampf((1.-engine_damage*.74)*(1.-maxf(float(corners.rl),float(corners.rr))*.14)*(.27 if detached_wheel else 1.)*pow(.60,extra_wheel_losses()),.12,1.)
 func grip_factor()->float:
- return clampf((1.-suspension_damage*.52)*(1.-maxf(maxf(float(corners.fl),float(corners.fr)),maxf(float(corners.rl),float(corners.rr)))*.13)*(.46 if detached_wheel else 1.),.20,1.)
+ return clampf((1.-suspension_damage*.52)*(1.-maxf(maxf(float(corners.fl),float(corners.fr)),maxf(float(corners.rl),float(corners.rr)))*.13)*(.46 if detached_wheel else 1.)*pow(.56,extra_wheel_losses()),.14,1.)
 func steering_factor()->float:
- return clampf(1.-steering_damage*.40,.55,1.)
+ return clampf((1.-steering_damage*.40)*pow(.83,extra_wheel_losses()),.32,1.)
 func pull_bias()->float:return clampf(steering_pull+(float(corners.rl)-float(corners.rr))*.035,-.14,.14)
 func coolant_leak_rate()->float:return maxf(0.,radiator_damage-.24)*.027
 func is_part_detached(part:String)->bool:return detached_parts.has(part)
@@ -128,6 +160,7 @@ func impact(g,world_point:Vector3,world_direction:Vector3,inward:float,impulse:f
   var side_id="l" if zone=="left" else "r"
   _corner_damage("f"+side_id,severity*lerpf(.14,.66,clampf(.5-p.z*.38,0.,1.)))
   _corner_damage("r"+side_id,severity*lerpf(.14,.66,clampf(.5+p.z*.38,0.,1.)))
+ _glass_hit(zone,physical_point,severity)
  var lost:Array=[]
  if front:
   if _stress_part(g,"front_bumper",severity,inward,incoming,world_direction,1.,.51):lost.append(BREAKAWAY_LABEL.front_bumper)
@@ -146,8 +179,20 @@ func impact(g,world_point:Vector3,world_direction:Vector3,inward:float,impulse:f
    part="taillight_left" if zone=="left" else "taillight_right"
    if _stress_part(g,part,severity,inward,incoming,world_direction,.82,.63):lost.append(BREAKAWAY_LABEL[part])
    if _stress_part(g,"rear_bumper",severity,inward,incoming,world_direction,.78,.51):lost.append(BREAKAWAY_LABEL.rear_bumper)
- # Only the existing mechanically installable wheel becomes a pickup. Other
- # panel breakaway is visual-only and owned by the mesh controller.
+ # Corner selection is based on the rigid collider, independent of body roll.
+ var cp:Vector3=g.car.to_local(world_point)
+ if not ground_impact and inward>=14.8 and severity>=.57:
+  var corner=""
+  if front and cp.x>.30:corner="fr"
+  elif zone=="rear" and cp.x>.30:corner="rr"
+  elif zone=="rear" and cp.x<-.30:corner="rl"
+  elif zone=="right" and cp.z<-.30:corner="fr"
+  elif zone=="right" and cp.z>.34:corner="rr"
+  elif zone=="left" and cp.z>.34:corner="rl"
+  if not corner.is_empty():
+   var wheel_part="wheel_"+corner
+   if _stress_part(g,wheel_part,severity,inward,incoming,world_direction,1.5,.67):lost.append(BREAKAWAY_LABEL[wheel_part])
+ # The existing mechanically installable FL wheel remains a pickup.
  var near_left_front=(zone=="left" and p.z<-.22) or (front and p.x<-.32)
  var wheel_lost=false
  if near_left_front and inward>=14.8 and severity>=.57 and not detached_wheel and g.fixed.get("wheel",false):
@@ -165,10 +210,21 @@ func impact(g,world_point:Vector3,world_direction:Vector3,inward:float,impulse:f
  if bonnet_lost:lost.append("капот")
  return "Оторвано: "+", ".join(lost) if not lost.is_empty() else "Повреждён "+note
 func state()->Dictionary:
- return {"schema":1,"zones":zones.duplicate(true),"events":events.duplicate(true),"engine":engine_damage,"steering":steering_damage,"pull":steering_pull,"suspension":suspension_damage,"radiator":radiator_damage,"wheel_detached":detached_wheel,"bonnet_detached":detached_bonnet,"detached_parts":detached_parts.keys(),"part_stress":part_stress.duplicate(true),"corners":corners.duplicate(true)}
+ var centers={}
+ for z in GLASS_ZONES:centers[z]=[glass_centers[z].x,glass_centers[z].y]
+ return {"schema":1,"glass":glass_damage.duplicate(true),"glass_centers":centers,"glass_peak":glass_peak.duplicate(true),"zones":zones.duplicate(true),"events":events.duplicate(true),"engine":engine_damage,"steering":steering_damage,"pull":steering_pull,"suspension":suspension_damage,"radiator":radiator_damage,"wheel_detached":detached_wheel,"bonnet_detached":detached_bonnet,"detached_parts":detached_parts.keys(),"part_stress":part_stress.duplicate(true),"corners":corners.duplicate(true)}
 func restore(data:Variant)->void:
  _clear_data()
  if data is Dictionary:
+  var glass=data.get("glass",{})
+  var centers=data.get("glass_centers",{})
+  var peaks=data.get("glass_peak",{})
+  for z in GLASS_ZONES:
+   if glass is Dictionary:glass_damage[z]=_bounded(glass.get(z,0.),0.,1.)
+   if peaks is Dictionary:glass_peak[z]=_bounded(peaks.get(z,0.),0.,1.)
+   if centers is Dictionary:
+    var c=centers.get(z,[])
+    if c is Array and c.size()==2:glass_centers[z]=Vector2(_bounded(c[0],-2.5,2.5),_bounded(c[1],0.,2.))
   var source_zones=data.get("zones",{})
   if source_zones is Dictionary:
    for z in ZONES:zones[z]=_bounded(source_zones.get(z,0.),0.,1.)
@@ -213,12 +269,16 @@ func report()->String:
  if detached_wheel:parts.append("колесо оторвано")
  if detached_bonnet:parts.append("капот сорван")
  for part in detached_parts:parts.append(BREAKAWAY_LABEL[part]+" оторван")
+ for z in GLASS_ZONES:
+  if float(glass_damage[z])>.20:
+   parts.append("повреждены стёкла");break
  if parts.is_empty():return "Повреждён кузов"
  return "АВАРИЯ: "+", ".join(parts)
 func _reset_visual()->void:
  if is_instance_valid(mesh_controller) and mesh_controller.has_method("reset_damage"):mesh_controller.reset_damage()
  elif is_instance_valid(mesh_controller) and mesh_controller.has_method("reset"):mesh_controller.reset()
  for part in BREAKAWAY:_set_part_visual(part,false)
+ _sync_glass()
 func _apply_visual(e:Dictionary)->void:
  if not is_instance_valid(mesh_controller):return
  var p=_v3(e.point,Vector3.ZERO);var d=_v3(e.direction,Vector3.FORWARD)
@@ -234,3 +294,4 @@ func _replay_visual()->void:
   for e in events:_apply_visual(e)
  _set_bonnet_visual()
  for part in BREAKAWAY:_set_part_visual(part,detached_parts.has(part))
+ _sync_glass()

@@ -39,6 +39,7 @@ const IMAGE_ROWS=[
  ["grade","Цветокоррекция","Нейтральные цвета или кинематографическая оттепель."]
 ]
 const WORLD_ROWS=[
+ ["traffic","Трафик","Физические машины на дорогах. Выключи для пустой трассы."],
  ["shadows","Тени","Дальность и детализация теней."],
  ["effects","Эффекты","Дымка и доступные эффекты света."],
  ["beam","Лучи фар","Объёмный свет Forward+; мягкая световая имитация OpenGL."],
@@ -88,7 +89,7 @@ func setup(m,back:Callable):
  var header=box(col,false,14)
  var tag=ColorRect.new();tag.color=GOLD;tag.custom_minimum_size=Vector2(5,62);header.add_child(tag)
  var titles=box(header,true,0);titles.size_flags_horizontal=Control.SIZE_EXPAND_FILL
- titles.add_child(label("БЕРЕГОВОЙ АВТОКЛУБ   /   ПАРАМЕТРЫ 05",13,GOLD,true))
+ titles.add_child(label("БЕРЕГОВОЙ АВТОКЛУБ   /   ПАРАМЕТРЫ 10",13,GOLD,true))
  titles.add_child(label("ГРАФИКА",34,MILK,true))
  var badge=PanelContainer.new();badge.add_theme_stylebox_override("panel",style(Color("#203a34"),FRAME));header.add_child(badge)
  var badges=box(badge,true,1);var rb=label("РЕНДЕРЕР",12,SOFT,true);rb.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;badges.add_child(rb)
@@ -113,7 +114,7 @@ func setup(m,back:Callable):
  hp.add_child(label("ПАМЯТКА ВОДИТЕЛЯ",14,GOLD,true))
  var h=label("MSAA и высокое разрешение увеличивают нагрузку на GPU. Тени, отражения и густой лес тоже снижают FPS. Если игра тормозит, сначала уменьши масштаб и эффекты.",14,MILK)
  h.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;h.custom_minimum_size=Vector2(0,0);hp.add_child(h)
- var note=label("Forward+ и Compatibility используют разные эффекты; недоступные параметры отключены. Для смены рендерера закрой игру и используй соответствующий .bat / .sh.",14,SOFT)
+ var note=label("Forward+ и Compatibility используют разные эффекты; недоступные параметры отключены. Для смены рендерера закрой игру и используй соответствующий EXE / .sh.",14,SOFT)
  note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;hp.add_child(note)
  separator(col)
  var bottom=box(col,false,12)

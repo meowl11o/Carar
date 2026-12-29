@@ -13,14 +13,33 @@ const MAX_OFFSET:float=.92
 const PART_NAMES=["front_bumper","rear_bumper","headlight_left","headlight_right","taillight_left","taillight_right"]
 var parts:Dictionary={}
 var detached_parts:Dictionary={}
+var glass_overrides:Array=[]
 
 func setup(car:Node3D,wagon_model:Node3D,bonnet_model:Node3D)->void:
- entries.clear();history.clear();parts.clear();detached_parts.clear()
+ entries.clear();history.clear();parts.clear();detached_parts.clear();glass_overrides.clear()
  reference=wagon_model.get_parent() as Node3D
  if reference==null:reference=car
  bonnet_root=bonnet_model
  _collect(wagon_model)
  if bonnet_model!=null:_collect(bonnet_model)
+func register_breakaway(part:String,root:Node)->void:
+ var mesh=_first_mesh(root)
+ if mesh!=null:parts[part]=mesh
+func _first_mesh(n:Node)->MeshInstance3D:
+ if n is MeshInstance3D and n.mesh!=null:return n
+ for c in n.get_children():
+  var m=_first_mesh(c)
+  if m!=null:return m
+ return null
+func set_glass_damage(values:Dictionary,centers:Dictionary)->void:
+ var packed=Vector4(float(values.get("front",0.)),float(values.get("rear",0.)),float(values.get("left",0.)),float(values.get("right",0.)))
+ for g in glass_overrides:
+  var mat:ShaderMaterial=g.material
+  mat.set_shader_parameter("crash_glass",packed)
+  mat.set_shader_parameter("crash_front",centers.get("front",Vector2.ZERO))
+  mat.set_shader_parameter("crash_rear",centers.get("rear",Vector2.ZERO))
+  mat.set_shader_parameter("crash_left",centers.get("left",Vector2.ZERO))
+  mat.set_shader_parameter("crash_right",centers.get("right",Vector2.ZERO))
 func _collect(n:Node)->void:
  if n is MeshInstance3D and n.mesh is ArrayMesh:
   var mi:MeshInstance3D=n
@@ -32,6 +51,11 @@ func _collect(n:Node)->void:
   var to_reference=reference.global_transform.affine_inverse()*mi.global_transform
   var surfaces:Array=[]
   for i in original.get_surface_count():
+   var mat=original.surface_get_material(i)
+   if mat is ShaderMaterial and mat.shader!=null and mat.shader.resource_path.ends_with("glass_real.gdshader"):
+    var own=mat.duplicate() as ShaderMaterial
+    mi.set_surface_override_material(i,own)
+    glass_overrides.append({"node":mi,"material":own,"surface":i})
    var arr=original.surface_get_arrays(i)
    var v:PackedVector3Array=arr[Mesh.ARRAY_VERTEX]
    if v.is_empty():continue

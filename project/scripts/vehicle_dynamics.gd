@@ -106,6 +106,7 @@ func reset(g,initial_speed:float=0.) -> void:
  g.car.velocity=world_velocity
  g.car.floor_snap_length=.16
  g.speed=initial_speed
+ g.steering=0.
  lateral_speed=0.;slip=0.;slip_angle=0.;yaw_rate=0.;airborne=false
  air_time=0.;longest_air_time=0.;contacts=0.;last_impact=0.;impact_count=0;last_landing=0.;launch_count=0
  last_impact_incoming=Vector3.ZERO;last_impact_velocity=Vector3.ZERO;last_impact_normal=Vector3.ZERO
@@ -135,6 +136,14 @@ func _spring_pose(g,dt:float,h:Array,grounded:bool,long_force:float,side_force:f
   target_pitch=atan2((float(h[0])+float(h[1])-float(h[2])-float(h[3]))*.5,WHEELBASE)
   target_roll=atan2((float(h[1])+float(h[3])-float(h[0])-float(h[2]))*.5,TRACK)
   # Acceleration moves the sprung mass rearwards, braking pitches it forwards.
+  if g.has_method("vehicle_wheel_present"):
+   var no_fl=0. if g.vehicle_wheel_present(0) else 1.
+   var no_fr=0. if g.vehicle_wheel_present(1) else 1.
+   var no_rl=0. if g.vehicle_wheel_present(2) else 1.
+   var no_rr=0. if g.vehicle_wheel_present(3) else 1.
+   target_y-=.052*(no_fl+no_fr+no_rl+no_rr)
+   target_pitch+=.095*(no_rl+no_rr-no_fl-no_fr)
+   target_roll+=.11*(no_fr+no_rr-no_fl-no_rl)
   target_pitch+=clampf(long_force*.009,-.14,.085)
   target_roll+=clampf(side_force*.012,-.19,.19)
   pitch_rate+=((target_pitch-g.visual.rotation.x)*76.-pitch_rate*13.)*dt
@@ -158,7 +167,8 @@ func _spring_pose(g,dt:float,h:Array,grounded:bool,long_force:float,side_force:f
   var floor_y:float=terrain_y+depth
   var pos=Vector3(wheel.x,floor_y,wheel.z)
   var touches=grounded and not airborne and wheel.y-WHEEL_RADIUS-floor_y<.24
-  if i==0 and "fixed" in g and not g.fixed.get("wheel",true):touches=false
+  if g.has_method("vehicle_wheel_present") and not g.vehicle_wheel_present(i):touches=false
+  elif i==0 and "fixed" in g and not g.fixed.get("wheel",true):touches=false
   if touches:contacts+=1
   var base:float=float(g.level.road_at(pos))
   var info=_surface_info(base,_winter_sample(g,pos),compression)
@@ -193,9 +203,12 @@ func step(g,dt:float,gas:float,turn:float,brake:bool)->void:
  var damage_grip:float=g.vehicle_damage_grip_factor() if g.has_method("vehicle_damage_grip_factor") else 1.
  var steer_integrity:float=g.vehicle_damage_steering_factor() if g.has_method("vehicle_damage_steering_factor") else 1.
  var steer_bias:float=g.vehicle_damage_steering_pull() if g.has_method("vehicle_damage_steering_pull") else 0.
+ turn=clampf(turn,-1.,1.) if is_finite(turn) else 0.
+ if absf(turn)<.0001:turn=0.
  var requested_steer:float=turn*lerpf(.53,.235,clampf(vmag/20.,0.,1.))*steer_integrity
  if vmag>.35:requested_steer+=steer_bias
- g.steering=move_toward(float(g.steering),clampf(requested_steer,-.58,.58),dt*1.9)
+ g.steering=move_toward(float(g.steering) if is_finite(float(g.steering)) else 0.,clampf(requested_steer,-.58,.58),dt*1.9)
+ if absf(g.steering)<.000001:g.steering=0.
  if at_ground:
   var health_factor:float=.4+.6*float(g.health)/100.
   var drive_force:float=(gas*(6.4 if gas>=0. else 4.1)*road_value*health_factor*damage_drive) if g.running else 0.
@@ -283,6 +296,11 @@ func step(g,dt:float,gas:float,turn:float,brake:bool)->void:
   var normal:Vector3=Vector3(raw_n.x,0.,raw_n.z).normalized()
   if normal.length_squared()<.2:continue
   var v:Vector3=horizontal if not wall_hit else post
+  var collider=c.get_collider()
+  if collider!=null and collider.has_method("receive_player_impact") and g.traffic!=null:
+   post=g.traffic.player_collision(collider,c.get_position(),normal,v)
+   wall_hit=true
+   continue
   var inward:float=maxf(0.,-v.dot(normal))
   if inward<.16:continue
   wall_hit=true

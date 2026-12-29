@@ -219,6 +219,10 @@ func run(g):
  await preload("res://scripts/winter_regression.gd").new().run(self,g)
  await preload("res://scripts/snow_depth_regression.gd").new().run(self,g)
  await preload("res://scripts/arcade_regression.gd").new().run(self,g)
+ await preload("res://scripts/traffic_regression.gd").new().run(self,g)
+ await preload("res://scripts/straight_regression.gd").new().run(self,g)
+ await preload("res://scripts/clock_regression.gd").new().run(self,g)
+ await preload("res://scripts/orbit_regression.gd").new().run(self,g)
  print("RESULT failures=",failures);await g.shutdown(0 if failures==0 else 1)
 func route_test(g):
  g.repair_crash_damage()

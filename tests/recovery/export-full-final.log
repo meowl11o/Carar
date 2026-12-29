@@ -1,0 +1,261 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+PASS main menu is visible
+PASS real graphics settings provide Off 2x 4x 8x
+PASS high preset applies actual renderer-specific MSAA
+PASS viewport MSAA enum really changed to 0
+PASS viewport MSAA enum really changed to 1
+PASS viewport MSAA enum really changed to 2
+PASS viewport MSAA enum really changed to 3
+PASS actual viewport 16x anisotropic filtering
+PASS Compatibility hides unsupported TAA and screen AA
+PASS actual render resolution scale applied
+PASS independent graphics settings saved to ConfigFile
+PASS saved settings reloaded into actual viewport and realtime mirrors
+PASS low preset disables expensive shadows/foliage/mirrors
+PASS high preset restores detailed graphics and real mirror quality
+PASS graphics panel accessible from live main menu
+PASS graphics back returns to main menu
+PASS actual loaded mip chain: art/scans/asphalt_albedo.jpg levels=11
+PASS actual loaded mip chain: art/scans/asphalt_normal.jpg levels=11
+PASS actual loaded mip chain: art/scans/wood_albedo.jpg levels=11
+PASS actual loaded mip chain: art/scans/micro_normal.png levels=9
+PASS actual loaded mip chain: art/scans/carcloth_normal.png levels=10
+PASS actual loaded mip chain: art/road_material_mask.png levels=11
+PASS actual loaded mip chain: art/landscape_mask.png levels=10
+PASS packed physical height samples remain unmipmapped
+PASS terrain uses explicit world-space sampling gradients
+PASS all 3848 visual trunks have batched physical colliders
+PASS shared quantized tree collider resources
+PASS remote woodland trunk exists outside old collision zones
+PASS physics ray hits remote visible trunk
+MIP LEVELS TOTAL 73 / BATCHED TREE COLLIDERS 245
+PASS real same-world snow coverage and dynamic tyre texture bound
+PASS seasonal PBR/mask has actual mip chain art/spring_snow_v7.png 10
+PASS seasonal PBR/mask has actual mip chain art/scans/snow_v7_albedo.png 10
+PASS seasonal PBR/mask has actual mip chain art/scans/snow_v7_normal.png 10
+PASS seasonal PBR/mask has actual mip chain art/scans/snow_v7_rough_ao.png 10
+SPRING_SURFACES garage=(0.0, 0.005553, 0.0, 0.070588) snow=(0.900005, 0.24673, 0.720035, 0.195104) ice=(0.189421, 0.876331, 0.0, 0.187203) dry_mu=0.97 snow_mu=0.49 ice_mu=0.24354409818047
+PASS actual world dry garage, snow road and icy pier classification
+PASS actual mask creates lower snow and ice tyre grip
+PASS shore bathymetry ice bound without replacing real lake camera
+PASS 265 off-road snowdrifts integrated into seasonal terrain
+PASS neutral grade disables environment color correction
+PASS cinematic color grade applies actual environment adjustments
+PASS configurable motion postprocess is behind the independent HUD
+PASS headlamps expose actual volumetric light energy plus fallback
+PASS photographic PBR terrain and licensed HDR sky loaded
+PASS reflective lake material uses real environment
+PASS diverse woodland and surviving early-spring meadow data imported
+PASS canopy and spring moisture terrain atlas imported
+PASS lake is excluded from its own mirror camera
+PASS contact shadow conforms to physical ground
+PASS April still has full afternoon light
+PASS contact occlusion plane follows original chassis
+PASS day/night lighting remains dynamic
+PASS near/far tree instance LOD pairs
+PASS third distant LOD uses compact baked tree silhouettes
+PASS economy replaces nearby foliage and disables shadows
+PASS normal quality restores near models and shadows
+PASS start button connected
+PASS first-person entry
+PASS WASD physically moves player
+LOOK_TARGET take:engine
+PASS crosshair targets workbench engine
+PASS E interaction takes physical engine
+PASS incomplete car refuses ignition
+PASS radiator requires engine
+PASS reachable pickup engine
+PASS aimed socket engine
+PASS reachable fastener engine0
+PASS reachable fastener engine1
+PASS reachable fastener engine2
+PASS tightened under cursor engine
+PASS reachable pickup radiator
+PASS aimed socket radiator
+PASS reachable fastener radiator0
+PASS reachable fastener radiator1
+PASS tightened under cursor radiator
+PASS reachable pickup battery
+PASS aimed socket battery
+PASS reachable fastener battery0
+PASS reachable fastener battery1
+PASS tightened under cursor battery
+PASS reachable pickup wheel
+PASS aimed socket wheel
+PASS reachable fastener wheel0
+PASS reachable fastener wheel1
+PASS reachable fastener wheel2
+PASS reachable fastener wheel3
+PASS tightened under cursor wheel
+PASS reachable can oil
+PASS accessible filler oil
+PASS reachable can cool
+PASS accessible filler cool
+PASS reachable can fuel
+PASS accessible filler fuel
+PASS car ready after all mechanical dependencies
+PASS job and physical trunk cargo
+PASS ignition after building
+PASS separate dashboard graphics exist
+PASS steering rim follows front steering state
+PASS physical speedometer needle follows vehicle speed
+PASS cabin mouse-look rotates driving camera
+PASS three real mirror cameras exclude recursive mirror surfaces
+PASS manual driving regression uses actual fixed physics frame
+PASS garage exit under engine power
+PASS fuel consumed
+PASS handbrake stops car
+PASS steering changes heading
+ROUTE actual=(91.7031, -0.39393, -40.30753) metres=109.086541432422 targets=19/19 health=97.9491495142424
+PASS uninterrupted drive from garage to pier via road
+PASS visual tyre suspension follows the unchanged road collider
+PASS headless run skips graphical mirror workload
+PASS service-station exchange
+PASS unload parcel
+PASS paid complete delivery
+PASS save complete
+PASS load valid slot
+PASS economy, vehicle and job persist
+PASS loading an old-format game save does not replace graphics preferences
+PASS interactive journal
+PASS stranded-car recovery
+PASS different physical road materials classified
+PASS actual collision mesh has smooth elevated road crest
+PASS coasting preserves physical momentum rather than instant stop
+PASS handbrake slows with inertia over multiple steps
+DRIFT max_lateral_mps=4.26144218444824
+PASS turn plus handbrake develops true lateral tyre slip
+CREST air_seconds=0.78333333333333 max_gap_m=0.91704379840452 peak_vertical_mps=3.28255915641785 landing_mps=4.40194129943848
+PASS real terrain crest launches car above collision surface under gravity
+PASS airborne vehicle actually lands
+IMPACT impulse_mps=9.40568923950195 incoming=(8.397937, 0.0, -2.324198) outgoing=(-1.007752, 0.0, -1.836236)
+PASS physical collision transfers an impulse and damages vehicle
+PASS collision retains nonzero glancing momentum and loses energy
+PASS recovery clears physical momentum
+CRASH_TREE actual=true events=1 zone=front severity=0.37222176511591 point=(-0.620163, 1.43964, -2.018568) impulse_mps=12.4284136962891 vertices=45312 peak_m=0.11943792551756 wheel_detached=false bonnet_detached=false
+PASS actual collision against existing orchard tree
+PASS tree impact creates localized persistent damage event
+PASS real locally deformed body vertices after tree collision
+PASS front crash damages engine and cooling
+PASS crash changes suspension and steering
+CRASH_BOLLARD actual=true events=1 severity=1.0 zone=front point=(-0.917196, 1.39056, -1.978767) inbound_mps=21.2356376647949 impulse_mps=23.7839141845703 vertices=74454 peak_m=0.52391684055328 wheel=true bonnet=true
+PASS high-speed real bollard impact produces substantial deformation
+PASS severe crash detaches physical bonnet
+PASS front-left collision detaches the existing installable wheel
+PASS save deformed crash state
+PASS reload crash state
+PASS crash zones/events and mesh deformation are replayed
+PASS crash-detached parts survive save reload
+PASS workshop payment restores functional condition
+PASS workshop restores original body, bonnet and wheel
+PASS workshop restores handling and clears debris
+WINTER_DRIVE start=(65.0, -1.270932, -39.0) end=(58.23902, -1.414894, -37.1466) tyre_contacts=4 emitters=4 stamps=1637 active=294 uploads=10 marked=0.92156863212585 surface=snow
+PASS real physical drive over snowy existing road
+PASS moving loaded tyres draw persistent uploaded compressed tracks
+PASS moving grounded wheels activate independent snow particle emitters
+PASS parked tyres do not stamp snow
+PASS parked wheels stop all four emitters
+PASS session snow tracks fade over real time
+SNOW_COATING actual_drive={ "snow": [0.19190843403339, 0.19065044820309, 0.19744594395161, 0.19434648752213], "slush": [0.0391095392406, 0.0391095392406, 0.0391095392406, 0.0391095392406], "wetness": 0.445, "salt": 0.36958333333333 }
+PASS real moving wheels accumulate separately located snow on vehicle
+PASS coating is included in backward-compatible game save
+PASS snow coating replayed into surface shader after load
+PASS parked snow coating thaws rather than accumulating
+PASS actual headlights illuminate at April evening
+PASS OpenGL headlamp beam fallback follows lights
+PASS manual headlights off disables actual lights
+PASS snow depth test uses actual loaded wheels on snowy authored road
+PASS uncompressed snow has real bounded thickness above terrain
+DEPTH_FIRST_PASS travel=9.30366706848145 sample_before=[{ "p": (63.93163, -1.27396, -37.80881), "height": 0.06555300321634, "comp": 0.0 }, { "p": (63.46636, -1.350919, -39.50505), "height": 0.06152390988882, "comp": 0.0 }, { "p": (66.53484, -1.224968, -38.52423), "height": 0.06814533665329, "comp": 0.0 }, { "p": (66.06956, -1.304211, -40.22048), "height": 0.06978520769098, "comp": 0.0 }] max_drop=0.05177862882812 max_comp=0.97280928246455
+PASS real moving car creates depth change on snowy road
+PASS loaded wheel depresses actual snow height, not only a texture
+DEPTH_RENDER_MATCH point=(63.46636, -1.350919, -39.50505) cpu=0.0097452810607 mesh=0.00974527681797
+PASS uploaded snow mesh triangle height matches CPU depth probe
+PASS wheel query samples the same geometric snow surface, rigid terrain untouched
+DEPTH_REPEAT first_h=0.0097452810607 second_h=0.00849404123247 first_comp=0.97280928246455 second_comp=0.99499197484877 travel=9.39035129547119
+PASS repeated physical wheel pass accumulates or saturates the same rut
+PASS repeated compression remains bounded above hard terrain
+PASS parked tyres do not deepen snow
+PASS airborne wheels do not deepen snow
+PASS bare dry garage cannot acquire a snow rut
+PASS four-wheel contacts report terrain plus effective snow depth
+PASS clearing session restores undisturbed snow thickness
+PASS arcade regression uses isolated career save path
+PASS arcade regression prepares actual independent career save
+PASS career save intact at main menu
+PASS connected arcade button enters actual arcade via click
+PASS arcade instantly assembles, ignites and enters car
+PASS arcade runs with empty fuel tank and full mechanical health
+PASS real movement with throttle requires/consumes no fuel in arcade
+PASS manual career save/load never operate in arcade
+PASS arcade F5/F9 leave original career file byte-identical
+ARCADE_IMPACT event=1 zone=front severity=0.37222176511591 impulse=12.4284136962891 collider=TreeTrunks_-1_-1 contact=(-13.775, 1.380426, -3.0)
+PASS arcade physical collision with existing orchard tree
+ARCADE_IMPACT event=2 zone=right severity=1.0 impulse=23.6604998779297 collider=QASideConcreteBarrier contact=(65.80854, -1.356676, -42.20897)
+PASS actual lateral impact accumulates damage in independent body zone
+ARCADE_IMPACT event=3 zone=rear severity=1.0 impulse=23.6191659545898 collider=QARearConcreteBollard contact=(71.34957, 0.234221, -41.55624)
+PASS real rearward momentum hits rear bollard and dents rear body
+PASS severe rear collision detaches rear bumper and taillamp
+ARCADE_IMPACT event=4 zone=front severity=1.0 impulse=23.7739358520508 collider=QAFrontConcreteBollard contact=(58.56768, -1.35175, -36.74481)
+PASS fourth actual collision adds severe front damage without intermediate repair
+PASS front, side and rear deformation remain accumulated
+PASS actual detached rigid-body debris is visible and physical
+PASS detached original mesh no longer draws on damaged car
+PASS actual R key immediately repairs/restarts arcade
+PASS R respawns designated driveway and clears physical momentum
+PASS R restores undamaged original geometry and all damage state
+PASS R restores all detached parts and clears physical debris
+PASS R and crash activity never modify career file
+PASS returning through career Continue reloads untouched prior save
+PASS career file stays byte-foWARNING: 7 ObjectDB instances were leaked at exit (run with `--verbose` for details).
+   at: cleanup (core/object/object.cpp:2609)
+ERROR: 3 resources still in use at exit (run with --verbose for details).
+   at: clear (core/io/resource.cpp:822)
+r-byte identical through arcade lifecycle
+ARCADE_REGRESSION done tree=true side=true rear=true severe=true debris=7
+PASS physical two-way asphalt traffic route and car collision
+PASS traffic Off/4/7/10 independent setting
+PASS graphic preset preserves traffic density
+PASS autonomous AI physically drives asphalt route
+TRAFFIC actual player collision health=56.91068762182 npc=0.7233104876709 vertices=2773 fragments=1 count=1
+PASS real player vs NPC collision damages both
+PASS NPC body vertices physically deform
+PASS NPC retains real collision momentum
+PASS variant 0 uses matching physical chassis bounds
+PASS variant 1 uses matching physical chassis bounds
+PASS variant 2 uses matching physical chassis bounds
+PASS traffic pool contains sedan wagon and hatchback
+PASS moving NPC impacts stationary car and transfers momentum
+TRAFFIC actual NPC-NPC 0.69/0.69 meshes 2834/2955
+PASS real NPC vs NPC contact deforms both
+PASS two independent deformation meshes
+PASS traffic off removes visible and collision-active cars
+PASS pooled traffic car repairs before reuse
+PASS R repair removes player damage after traffic
+PASS reset clears stale steering
+STRAIGHT real asphalt heading=-1 distance=12.189266204834 lateral=-0.00746920285746 yaw_deg=0.0 steer=0.0
+PASS no artificial steering pull with neutral input, intact asphalt
+PASS reset clears stale steering
+STRAIGHT real asphalt heading=1 distance=12.2580909729004 lateral=0.00644305674359 yaw_deg=0.0 steer=0.0
+PASS no artificial steering pull with neutral input, intact asphalt
+PASS focus-loss clears stale physical steering input
+CLOCK changes=360 direction delta min=0.00004786688078 max=0.00004793582048 hour=0.05500000000002
+PASS smooth light and time cross midnight in render frames
+PASS clock freezes while paused and map open
+PASS continuous day/night wrap
+PASS arcade begins in orbit
+PASS free 360 degree mouse orbit
+PASS mouse moves camera to opposite side
+PASS orbit upper pitch limit
+PASS orbit lower pitch limit
+PASS mouse wheel minimum zoom
+PASS mouse wheel maximum zoom
+PASS H restores default orbit
+PASS C switches to cabin camera
+PASS C returns to remembered orbit
+PASS camera retracts at real traffic obstacle
+PASS camera smooth extension after obstacle cleared
+PASS arcade R resets orbit to safe respawn
+PASS F exits and resets orbit
+RESULT failures=0
