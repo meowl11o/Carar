@@ -1,0 +1,40 @@
+bin/MySpringCarar-DirectX12.exe: PE32+ executable for MS Windows 6.01 (GUI), x86-64, 8 sections
+bin/MySpringCarar-OpenGL.exe: PE32+ executable for MS Windows 6.01 (GUI), x86-64, 8 sections
+bin/MySpringCarar-Vulkan.exe: PE32+ executable for MS Windows 6.01 (GUI), x86-64, 8 sections
+bin/MySpringCarar.console.exe: PE32+ executable for MS Windows 5.02 (console), x86-64, 12 sections
+bin/MySpringCarar-DirectX12.exe: go1.26.12
+	path	carar-launcher
+	mod	carar-launcher	(devel)	
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=windows
+	build	GOAMD64=v1
+bin/MySpringCarar-Vulkan.exe: go1.26.12
+	path	carar-launcher
+	mod	carar-launcher	(devel)	
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=windows
+	build	GOAMD64=v1
+bin/MySpringCarar-OpenGL.exe: go1.26.12
+	path	carar-launcher
+	mod	carar-launcher	(devel)	
+	build	-buildmode=exe
+	build	-compiler=gc
+	build	-trimpath=true
+	build	CGO_ENABLED=0
+	build	GOARCH=amd64
+	build	GOOS=windows
+	build	GOAMD64=v1
+=== RUN   TestPlanGood
+--- PASS: TestPlanGood (0.00s)
+=== RUN   TestExecuteProcess
+--- PASS: TestExecuteProcess (0.01s)
+PASS
+ok  	carar-launcher	0.011s

@@ -1,4 +1,4 @@
-"""Restore exact ready-made v1.0 assets from the verified release archive.
+"""Restore exact ready-made v1.0.1 assets from the verified release archive.
 
 Usage: python3 tools/prepare_assets.py --archive /path/to/source.zip
 The package contains original assets and CC0 derivatives. Existing text files
@@ -12,10 +12,10 @@ import shutil
 import zipfile
 import zlib
 
-EXPECTED = "09b7a305f8ce7e921d1e8ba9da2762d6d71d4bf4e9355a54899ca7cbff7b55aa"
+EXPECTED = "c0a06423e1fbfca814b0305a16ce776a3dc8ce62f86e1856fe45f4bfe967b6fc"
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--archive", required=True, type=Path, help="Local verified v1.0 Godot source ZIP from GitHub Releases")
+parser.add_argument("--archive", required=True, type=Path, help="Local verified v1.0.1 Godot source ZIP from GitHub Releases")
 parser.add_argument("--refresh-assets", action="store_true", help="Replace differing prepared binary assets; back up local custom assets first")
 args = parser.parse_args()
 with args.archive.open("rb") as f:
@@ -23,7 +23,7 @@ with args.archive.open("rb") as f:
     for chunk in iter(lambda: f.read(1024 * 1024), b""):
         h.update(chunk)
 if h.hexdigest() != EXPECTED:
-    raise SystemExit("Incorrect archive SHA-256. Download the official v1.0 Godot-source ZIP.")
+    raise SystemExit("Incorrect archive SHA-256. Download the official v1.0.1 Godot-source ZIP.")
 
 def matches(target, info):
     if target.stat().st_size != info.file_size:
@@ -49,7 +49,7 @@ with zipfile.ZipFile(args.archive) as z:
             if not args.refresh_assets or path.suffix not in generated_suffixes:
                 mismatches.append(str(path))
                 continue
-            temp = target.with_name(target.name + ".carar-v10.tmp")
+            temp = target.with_name(target.name + ".carar-v101.tmp")
             with z.open(info) as source, temp.open("xb") as dest:
                 shutil.copyfileobj(source, dest)
             temp.replace(target)
@@ -61,8 +61,9 @@ with zipfile.ZipFile(args.archive) as z:
             restored += 1
 print(f"Restored {restored} missing resources; refreshed {refreshed}.")
 if mismatches:
-    print("Existing files differ from v1.0:")
+    print("Existing files differ from v1.0.1:")
     print("\n".join(mismatches))
     raise SystemExit("Use a clean clone, or --refresh-assets for generated binary assets after backing up custom work. Existing source text was not overwritten.")
 print("Open project/project.godot in Godot 4.8.")
+
 

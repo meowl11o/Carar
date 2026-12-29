@@ -1,0 +1,21 @@
+=== RUN   TestArgs
+--- PASS: TestArgs (0.00s)
+=== RUN   TestConfig
+--- PASS: TestConfig (0.00s)
+=== RUN   TestActual
+--- PASS: TestActual (0.00s)
+=== RUN   TestRealFixture
+=== RUN   TestRealFixture/DirectX_12
+    core_test.go:7: actual=DirectX 12 phase=ИГРА ЗАКРЫТА exit=0, stdout+stderr, correct cwd+args, preference
+=== RUN   TestRealFixture/Vulkan
+    core_test.go:7: actual=Vulkan phase=ИГРА ЗАКРЫТА exit=0, stdout+stderr, correct cwd+args, preference
+=== RUN   TestRealFixture/OpenGL
+    core_test.go:7: actual=OpenGL phase=ОШИБКА exit=77, stdout+stderr, correct cwd+args, preference
+--- PASS: TestRealFixture (0.07s)
+    --- PASS: TestRealFixture/DirectX_12 (0.03s)
+    --- PASS: TestRealFixture/Vulkan (0.02s)
+    --- PASS: TestRealFixture/OpenGL (0.02s)
+=== RUN   TestMissingGame
+--- PASS: TestMissingGame (0.02s)
+PASS
+ok  	msc-lawnchair	0.104s
